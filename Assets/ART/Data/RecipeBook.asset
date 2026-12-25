@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d9f0e0741a8eb0e4bbfeae873ae5c4db, type: 3}
+  m_Name: RecipeBook
+  m_EditorClassIdentifier: Assembly-CSharp::ScoopZ.RecipeBook
+  recipes:
+  - {fileID: 11400000, guid: a8751ed7b95f8bb44b3c1897c1097ee8, type: 2}
+  - {fileID: 11400000, guid: 6c6448cec6a0e4d428ff29b9b494088e, type: 2}
+  - {fileID: 11400000, guid: 8e480474183564447b0595e6a7df32b3, type: 2}
+  - {fileID: 11400000, guid: 92c7bf40f63f4ba49b9b001094911cfb, type: 2}
+  - {fileID: 11400000, guid: 90167a44cd0e0574497b018b49f55586, type: 2}
+  - {fileID: 11400000, guid: 9359d9590fc1dbc48bc8b2f2fa0845b7, type: 2}
+  - {fileID: 11400000, guid: d71bab2b537db0b4da60f1ec5f989c2c, type: 2}
+  - {fileID: 11400000, guid: 2aa76aae6bfef0f46bb0fa149c5f9d39, type: 2}
+  - {fileID: 11400000, guid: d05c9af636df25f4abff35ff97d52db4, type: 2}

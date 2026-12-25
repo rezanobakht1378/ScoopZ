@@ -1,0 +1,60 @@
+using System;
+using UnityEngine;
+
+namespace ScoopZ
+{
+    [DisallowMultipleComponent]
+    public sealed class PlayerInventory : MonoBehaviour
+    {
+        [SerializeField] private IngredientDefinition baseIngredient;
+        [SerializeField] private IngredientDefinition topping;
+
+        public IngredientDefinition BaseIngredient => baseIngredient;
+        public IngredientDefinition Topping => topping;
+        public bool IsEmpty => baseIngredient == null && topping == null;
+
+        public event Action InventoryChanged;
+
+        public bool TryAdd(IngredientDefinition ingredient)
+        {
+            if (ingredient == null)
+            {
+                return false;
+            }
+
+            if (ingredient.Category == IngredientCategory.Base)
+            {
+                if (baseIngredient != null)
+                {
+                    return false;
+                }
+
+                baseIngredient = ingredient;
+            }
+            else
+            {
+                if (topping != null)
+                {
+                    return false;
+                }
+
+                topping = ingredient;
+            }
+
+            InventoryChanged?.Invoke();
+            return true;
+        }
+
+        public void Clear()
+        {
+            if (IsEmpty)
+            {
+                return;
+            }
+
+            baseIngredient = null;
+            topping = null;
+            InventoryChanged?.Invoke();
+        }
+    }
+}
