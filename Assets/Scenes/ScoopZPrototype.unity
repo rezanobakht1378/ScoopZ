@@ -230,6 +230,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 611881d99c564e64abdf565305b6d048, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ScoopZ.WeaponController
+  inputHandler: {fileID: 1003}
+  inventory: {fileID: 1007}
+  playerCamera: {fileID: 1012}
+  recipeBook: {fileID: 11400000, guid: 8a4235093b80a3c4db79c0ea87cb9e33, type: 2}
+  projectilePrefab: {fileID: 4404819938116273816, guid: 5e38586106952064288cb2f38f94813a, type: 3}
+  deliveryHandler: {fileID: 505104559}
+  playerId: 1
+  projectileSpeed: 18
+  projectileLifetime: 5
 --- !u!114 &1006
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -242,6 +251,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f805bcf8275bd4849a152d283a7f0e50, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ScoopZ.PlayerPickupController
+  inputHandler: {fileID: 1003}
+  inventory: {fileID: 1007}
+  playerCamera: {fileID: 1012}
+  pickupDistance: 3
 --- !u!114 &1007
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -254,6 +267,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: daf9d0416a5aa6f4a9b158c332621d6f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ScoopZ.PlayerInventory
+  baseIngredient: {fileID: 0}
+  topping: {fileID: 0}
 --- !u!1 &1010
 GameObject:
   m_ObjectHideFlags: 0
@@ -519,6 +534,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 611881d99c564e64abdf565305b6d048, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ScoopZ.WeaponController
+  inputHandler: {fileID: 1023}
+  inventory: {fileID: 1027}
+  playerCamera: {fileID: 1032}
+  recipeBook: {fileID: 11400000, guid: 8a4235093b80a3c4db79c0ea87cb9e33, type: 2}
+  projectilePrefab: {fileID: 4404819938116273816, guid: 5e38586106952064288cb2f38f94813a, type: 3}
+  deliveryHandler: {fileID: 505104559}
+  playerId: 2
+  projectileSpeed: 18
+  projectileLifetime: 5
 --- !u!114 &1026
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -531,6 +555,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f805bcf8275bd4849a152d283a7f0e50, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ScoopZ.PlayerPickupController
+  inputHandler: {fileID: 1023}
+  inventory: {fileID: 1027}
+  playerCamera: {fileID: 1032}
+  pickupDistance: 3
 --- !u!114 &1027
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -543,6 +571,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: daf9d0416a5aa6f4a9b158c332621d6f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ScoopZ.PlayerInventory
+  baseIngredient: {fileID: 0}
+  topping: {fileID: 0}
 --- !u!1 &1030
 GameObject:
   m_ObjectHideFlags: 0
@@ -1110,6 +1140,25 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 676936fc07756804e96aae07a1da32f9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ScoopZ.IngredientSpawner
+  entries:
+  - Definition: {fileID: 11400000, guid: 3f6bc27fe6f096e4bac70f79d418cc84, type: 2}
+    Prefab: {fileID: 1884407123089672296, guid: e736533c7ffbe374b990c78680581d92, type: 3}
+    Position: {x: -6, y: 0.5, z: 4}
+  - Definition: {fileID: 11400000, guid: 44762f8a034e4fb4896609c7314829e2, type: 2}
+    Prefab: {fileID: 7504991586175089273, guid: 50a5af51b32776a4c8f9b5d2575d790c, type: 3}
+    Position: {x: -4, y: 0.5, z: 4}
+  - Definition: {fileID: 11400000, guid: d02dacf045b896c43bcab389aac0a792, type: 2}
+    Prefab: {fileID: 494912255215706414, guid: 2acc5549e922d34498c399b90e0273dc, type: 3}
+    Position: {x: -2, y: 0.5, z: 4}
+  - Definition: {fileID: 11400000, guid: d97631ab874b7b74fbdc44eb81a8f001, type: 2}
+    Prefab: {fileID: 8006264552889139410, guid: 2d93cfe87a178b447ba12ed923f7de8d, type: 3}
+    Position: {x: -6, y: 0.5, z: -4}
+  - Definition: {fileID: 11400000, guid: 771121753830b02489e921ededab5140, type: 2}
+    Prefab: {fileID: 4134445852237612701, guid: e1f7df230bab4534f8fcea3111fc5208, type: 3}
+    Position: {x: -4, y: 0.5, z: -4}
+  - Definition: {fileID: 11400000, guid: eede9f62475bcf14ab2539ed8f71ba40, type: 2}
+    Prefab: {fileID: 6397661969520310822, guid: efb91296dc2df1a42a5bba88b54d5000, type: 3}
+    Position: {x: -2, y: 0.5, z: -4}
 --- !u!4 &610539605
 Transform:
   m_ObjectHideFlags: 0
@@ -1343,6 +1392,7 @@ GameObject:
   - component: {fileID: 1455271196}
   - component: {fileID: 1455271195}
   - component: {fileID: 1455271197}
+  - component: {fileID: 1455271198}
   m_Layer: 0
   m_Name: Player 2 Minimap Camera
   m_TagString: Untagged
@@ -1431,6 +1481,50 @@ MonoBehaviour:
   target: {fileID: 1021}
   height: 14
   orthographicSize: 6
+--- !u!114 &1455271198
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1455271193}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalCameraData
+  m_RenderShadows: 1
+  m_RequiresDepthTextureOption: 2
+  m_RequiresOpaqueTextureOption: 2
+  m_CameraType: 0
+  m_Cameras: []
+  m_RendererIndex: -1
+  m_VolumeLayerMask:
+    serializedVersion: 2
+    m_Bits: 1
+  m_VolumeTrigger: {fileID: 0}
+  m_VolumeFrameworkUpdateModeOption: 2
+  m_RenderPostProcessing: 0
+  m_Antialiasing: 0
+  m_AntialiasingQuality: 2
+  m_StopNaN: 0
+  m_Dithering: 0
+  m_ClearDepth: 1
+  m_AllowXRRendering: 1
+  m_AllowHDROutput: 1
+  m_UseScreenCoordOverride: 0
+  m_ScreenSizeOverride: {x: 0, y: 0, z: 0, w: 0}
+  m_ScreenCoordScaleBias: {x: 0, y: 0, z: 0, w: 0}
+  m_RequiresDepthTexture: 0
+  m_RequiresColorTexture: 0
+  m_TaaSettings:
+    m_Quality: 3
+    m_FrameInfluence: 0.1
+    m_JitterScale: 1
+    m_MipBias: 0
+    m_VarianceClampScale: 0.9
+    m_ContrastAdaptiveSharpening: 0
+  m_Version: 2
 --- !u!1 &1518690573
 GameObject:
   m_ObjectHideFlags: 0
@@ -1558,6 +1652,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2aece3cf42d508444ba5572b84856bcc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ScoopZ.CustomerSpawner
+  customerPrefab: {fileID: 3778090932443040853, guid: 62d30102f6dd75842989dcc876c2ac4e, type: 3}
+  maximumActiveCustomers: 4
+  spawnInterval: 8
+  customerMovementSpeed: 1.5
+  customerResponseTime: 45
+  minimumSpawnDistanceFromPlayers: 3
+  arenaMinimum: {x: -9, y: -9}
+  arenaMaximum: {x: 9, y: 9}
+  players: []
+  orderGenerator: {fileID: 1518690574}
 --- !u!4 &1969883464
 Transform:
   m_ObjectHideFlags: 0
@@ -1584,6 +1688,7 @@ GameObject:
   - component: {fileID: 1980269145}
   - component: {fileID: 1980269144}
   - component: {fileID: 1980269146}
+  - component: {fileID: 1980269147}
   m_Layer: 0
   m_Name: Player 1 Minimap Camera
   m_TagString: Untagged
@@ -1672,6 +1777,50 @@ MonoBehaviour:
   target: {fileID: 1001}
   height: 14
   orthographicSize: 6
+--- !u!114 &1980269147
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1980269142}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalCameraData
+  m_RenderShadows: 1
+  m_RequiresDepthTextureOption: 2
+  m_RequiresOpaqueTextureOption: 2
+  m_CameraType: 0
+  m_Cameras: []
+  m_RendererIndex: -1
+  m_VolumeLayerMask:
+    serializedVersion: 2
+    m_Bits: 1
+  m_VolumeTrigger: {fileID: 0}
+  m_VolumeFrameworkUpdateModeOption: 2
+  m_RenderPostProcessing: 0
+  m_Antialiasing: 0
+  m_AntialiasingQuality: 2
+  m_StopNaN: 0
+  m_Dithering: 0
+  m_ClearDepth: 1
+  m_AllowXRRendering: 1
+  m_AllowHDROutput: 1
+  m_UseScreenCoordOverride: 0
+  m_ScreenSizeOverride: {x: 0, y: 0, z: 0, w: 0}
+  m_ScreenCoordScaleBias: {x: 0, y: 0, z: 0, w: 0}
+  m_RequiresDepthTexture: 0
+  m_RequiresColorTexture: 0
+  m_TaaSettings:
+    m_Quality: 3
+    m_FrameInfluence: 0.1
+    m_JitterScale: 1
+    m_MipBias: 0
+    m_VarianceClampScale: 0.9
+    m_ContrastAdaptiveSharpening: 0
+  m_Version: 2
 --- !u!1 &2144955024
 GameObject:
   m_ObjectHideFlags: 0

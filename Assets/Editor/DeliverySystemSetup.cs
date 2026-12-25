@@ -22,8 +22,7 @@ namespace ScoopZ.Editor
         [MenuItem("ScoopZ/Setup Delivery System")]
         public static void Setup()
         {
-            if (GameObject.Find("Delivery Handler") != null &&
-                GameObject.Find("Ingredient Spawner") != null)
+            if (EditorApplication.isPlaying)
             {
                 return;
             }
@@ -39,9 +38,19 @@ namespace ScoopZ.Editor
             }
 
             GameObject deliveryObject =
-                new GameObject("Delivery Handler");
+                GameObject.Find("Delivery Handler");
+            if (deliveryObject == null)
+            {
+                deliveryObject = new GameObject("Delivery Handler");
+            }
+
             DeliveryHandler deliveryHandler =
-                deliveryObject.AddComponent<DeliveryHandler>();
+                deliveryObject.GetComponent<DeliveryHandler>();
+            if (deliveryHandler == null)
+            {
+                deliveryHandler =
+                    deliveryObject.AddComponent<DeliveryHandler>();
+            }
 
             ProjectileController projectilePrefab =
                 CreateProjectilePrefab();
@@ -49,9 +58,20 @@ namespace ScoopZ.Editor
                 CreateIngredientPrefabs();
 
             GameObject ingredientSpawnerObject =
-                new GameObject("Ingredient Spawner");
+                GameObject.Find("Ingredient Spawner");
+            if (ingredientSpawnerObject == null)
+            {
+                ingredientSpawnerObject =
+                    new GameObject("Ingredient Spawner");
+            }
+
             IngredientSpawner ingredientSpawner =
-                ingredientSpawnerObject.AddComponent<IngredientSpawner>();
+                ingredientSpawnerObject.GetComponent<IngredientSpawner>();
+            if (ingredientSpawner == null)
+            {
+                ingredientSpawner =
+                    ingredientSpawnerObject.AddComponent<IngredientSpawner>();
+            }
             ingredientSpawner.Configure(entries);
 
             ConfigurePlayer(
