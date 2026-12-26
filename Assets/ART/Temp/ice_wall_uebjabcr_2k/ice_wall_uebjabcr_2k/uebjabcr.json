@@ -1,0 +1,606 @@
+{
+  "assetCategories": {
+    "surface": {
+      "snow": {
+        "pure": {}
+      }
+    }
+  },
+  "averageColor": "#000000",
+  "categories": [
+    "surface",
+    "snow",
+    "pure"
+  ],
+  "comp_version": 1,
+  "description": "",
+  "displacementBias": 0.529209,
+  "displacementCalibrationAccuracy": 0.974728,
+  "displacementScale": 3.94206,
+  "environment": {
+    "biome": "undefined",
+    "region": "Europe"
+  },
+  "highest_available_res": 8192,
+  "id": "uebjabcr",
+  "json": {
+    "contentLength": 13075,
+    "uri": "uebjabcr.json"
+  },
+  "maps": [
+    {
+      "averageColor": "#C0C0C0",
+      "bitDepth": 32,
+      "colorSpace": "sRGB",
+      "contentLength": 115258798,
+      "maxIntensity": 255,
+      "mimeType": "image/x-exr",
+      "minIntensity": 90,
+      "name": "AO",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "ao",
+      "uri": "uebjabcr_8K_AO.exr"
+    },
+    {
+      "averageColor": "#C0C0C0",
+      "bitDepth": 8,
+      "colorSpace": "sRGB",
+      "contentLength": 48787435,
+      "maxIntensity": 255,
+      "mimeType": "image/jpeg",
+      "minIntensity": 90,
+      "name": "AO",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "ao",
+      "uri": "uebjabcr_8K_AO.jpg"
+    },
+    {
+      "averageColor": "#CCCDCC",
+      "bitDepth": 16,
+      "colorSpace": "sRGB",
+      "contentLength": 184245743,
+      "maxIntensity": 237,
+      "mimeType": "image/x-exr",
+      "minIntensity": 168,
+      "name": "Basecolor",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "basecolor",
+      "uri": "uebjabcr_8K_Basecolor.exr"
+    },
+    {
+      "averageColor": "#CCCDCC",
+      "bitDepth": 8,
+      "colorSpace": "sRGB",
+      "contentLength": 25946540,
+      "maxIntensity": 237,
+      "mimeType": "image/jpeg",
+      "minIntensity": 168,
+      "name": "Basecolor",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "basecolor",
+      "uri": "uebjabcr_8K_Basecolor.jpg"
+    },
+    {
+      "averageColor": "#808080",
+      "bitDepth": 32,
+      "colorSpace": "Linear",
+      "contentLength": 170638061,
+      "maxIntensity": 255,
+      "mimeType": "image/x-exr",
+      "minIntensity": 0,
+      "name": "Bump",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "bump",
+      "uri": "uebjabcr_8K_Bump.exr"
+    },
+    {
+      "averageColor": "#808080",
+      "bitDepth": 8,
+      "colorSpace": "Linear",
+      "contentLength": 15835843,
+      "maxIntensity": 255,
+      "mimeType": "image/jpeg",
+      "minIntensity": 0,
+      "name": "Bump",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "bump",
+      "uri": "uebjabcr_8K_Bump.jpg"
+    },
+    {
+      "averageColor": "#FFFFFF",
+      "bitDepth": 32,
+      "colorSpace": "sRGB",
+      "contentLength": 216644256,
+      "maxIntensity": 255,
+      "mimeType": "image/x-exr",
+      "minIntensity": 255,
+      "name": "Cavity",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "cavity",
+      "uri": "uebjabcr_8K_Cavity.exr"
+    },
+    {
+      "averageColor": "#FFFFFF",
+      "bitDepth": 8,
+      "colorSpace": "sRGB",
+      "contentLength": 51361916,
+      "maxIntensity": 255,
+      "mimeType": "image/jpeg",
+      "minIntensity": 255,
+      "name": "Cavity",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "cavity",
+      "uri": "uebjabcr_8K_Cavity.jpg"
+    },
+    {
+      "averageColor": "#898989",
+      "bitDepth": 32,
+      "colorSpace": "Linear",
+      "contentLength": 265568190,
+      "maxIntensity": 179,
+      "mimeType": "image/x-exr",
+      "minIntensity": 100,
+      "name": "Displacement",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "displacement",
+      "uri": "uebjabcr_8K_Displacement.exr"
+    },
+    {
+      "averageColor": "#898989",
+      "bitDepth": 8,
+      "colorSpace": "Linear",
+      "contentLength": 4656989,
+      "maxIntensity": 179,
+      "mimeType": "image/jpeg",
+      "minIntensity": 100,
+      "name": "Displacement",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "displacement",
+      "uri": "uebjabcr_8K_Displacement.jpg"
+    },
+    {
+      "averageColor": "#505050",
+      "bitDepth": 32,
+      "colorSpace": "Linear",
+      "contentLength": 111390208,
+      "maxIntensity": 145,
+      "mimeType": "image/x-exr",
+      "minIntensity": 17,
+      "name": "Gloss",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "gloss",
+      "uri": "uebjabcr_8K_Gloss.exr"
+    },
+    {
+      "averageColor": "#505050",
+      "bitDepth": 8,
+      "colorSpace": "Linear",
+      "contentLength": 31650250,
+      "maxIntensity": 145,
+      "mimeType": "image/jpeg",
+      "minIntensity": 17,
+      "name": "Gloss",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "gloss",
+      "uri": "uebjabcr_8K_Gloss.jpg"
+    },
+    {
+      "averageColor": "#8382EF",
+      "bitDepth": 16,
+      "colorSpace": "Linear",
+      "contentLength": 218710663,
+      "maxIntensity": 199,
+      "mimeType": "image/x-exr",
+      "minIntensity": 76,
+      "name": "Normal",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "normal",
+      "uri": "uebjabcr_8K_Normal.exr"
+    },
+    {
+      "averageColor": "#8382EF",
+      "bitDepth": 8,
+      "colorSpace": "Linear",
+      "contentLength": 95669324,
+      "maxIntensity": 199,
+      "mimeType": "image/jpeg",
+      "minIntensity": 76,
+      "name": "Normal",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "normal",
+      "uri": "uebjabcr_8K_Normal.jpg"
+    },
+    {
+      "averageColor": "#AFAFAF",
+      "bitDepth": 32,
+      "colorSpace": "Linear",
+      "contentLength": 94780983,
+      "maxIntensity": 238,
+      "mimeType": "image/x-exr",
+      "minIntensity": 110,
+      "name": "Roughness",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "roughness",
+      "uri": "uebjabcr_8K_Roughness.exr"
+    },
+    {
+      "averageColor": "#AFAFAF",
+      "bitDepth": 8,
+      "colorSpace": "Linear",
+      "contentLength": 30804778,
+      "maxIntensity": 238,
+      "mimeType": "image/jpeg",
+      "minIntensity": 110,
+      "name": "Roughness",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "roughness",
+      "uri": "uebjabcr_8K_Roughness.jpg"
+    },
+    {
+      "averageColor": "#383838",
+      "bitDepth": 16,
+      "colorSpace": "sRGB",
+      "contentLength": 250841523,
+      "maxIntensity": 56,
+      "mimeType": "image/x-exr",
+      "minIntensity": 56,
+      "name": "Specular",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "specular",
+      "uri": "uebjabcr_8K_Specular.exr"
+    },
+    {
+      "averageColor": "#383838",
+      "bitDepth": 8,
+      "colorSpace": "sRGB",
+      "contentLength": 33862614,
+      "maxIntensity": 56,
+      "mimeType": "image/jpeg",
+      "minIntensity": 56,
+      "name": "Specular",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "specular",
+      "uri": "uebjabcr_8K_Specular.jpg"
+    },
+    {
+      "averageColor": "#E7E7E7",
+      "bitDepth": 16,
+      "colorSpace": "sRGB",
+      "contentLength": 151407854,
+      "maxIntensity": 251,
+      "mimeType": "image/x-exr",
+      "minIntensity": 219,
+      "name": "Transmission",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "transmission",
+      "uri": "uebjabcr_8K_Transmission.exr"
+    },
+    {
+      "averageColor": "#E7E7E7",
+      "bitDepth": 8,
+      "colorSpace": "sRGB",
+      "contentLength": 15380996,
+      "maxIntensity": 251,
+      "mimeType": "image/jpeg",
+      "minIntensity": 219,
+      "name": "Transmission",
+      "physicalSize": "0.5x0.5",
+      "resolution": "8192x8192",
+      "type": "transmission",
+      "uri": "uebjabcr_8K_Transmission.jpg"
+    }
+  ],
+  "meta": [
+    {
+      "key": "scanArea",
+      "name": "Scan Area",
+      "value": "0.5x0.5 m"
+    },
+    {
+      "key": "height",
+      "name": "Height",
+      "value": "0.062 m"
+    },
+    {
+      "key": "tileable",
+      "name": "Tileable",
+      "value": true
+    },
+    {
+      "key": "texelDensity",
+      "name": "Texel Density",
+      "value": "16384 px/m"
+    },
+    {
+      "key": "calibration",
+      "name": "Calibration",
+      "value": "GretagMacbeth ColorChecker Color Rendition Chart"
+    },
+    {
+      "key": "scanner",
+      "name": "Scanner",
+      "value": "MKX"
+    }
+  ],
+  "models": [],
+  "name": "Ice Wall",
+  "pack": {
+    "_id": "snow",
+    "name": "Snow"
+  },
+  "physicalSize": null,
+  "points": 2,
+  "previews": {
+    "images": [
+      {
+        "contentLength": 255661,
+        "resolution": "360x360",
+        "tags": [
+          "thumb"
+        ],
+        "uri": "uebjabcr_Grid_360.png"
+      },
+      {
+        "contentLength": 339286,
+        "resolution": "420x420",
+        "tags": [
+          "thumb"
+        ],
+        "uri": "uebjabcr_Grid_420.png"
+      },
+      {
+        "contentLength": 905213,
+        "resolution": "720x720",
+        "tags": [
+          "thumb",
+          "retina"
+        ],
+        "uri": "uebjabcr_Grid_720.png"
+      },
+      {
+        "contentLength": 1064486,
+        "resolution": "840x840",
+        "tags": [
+          "thumb",
+          "retina"
+        ],
+        "uri": "uebjabcr_Grid_840.png"
+      },
+      {
+        "contentLength": 3119980,
+        "resolution": "1440x810",
+        "tags": [
+          "preview",
+          "clay"
+        ],
+        "uri": "uebjabcr_PopupClay_1440.png"
+      },
+      {
+        "contentLength": 5453054,
+        "resolution": "1920x1080",
+        "tags": [
+          "preview",
+          "clay"
+        ],
+        "uri": "uebjabcr_PopupClay_1920.png"
+      },
+      {
+        "contentLength": 11919302,
+        "resolution": "2880x1620",
+        "tags": [
+          "preview",
+          "clay",
+          "retina"
+        ],
+        "uri": "uebjabcr_PopupClay_2880.png"
+      },
+      {
+        "contentLength": 16345881,
+        "resolution": "3840x2160",
+        "tags": [
+          "preview",
+          "clay",
+          "retina"
+        ],
+        "uri": "uebjabcr_PopupClay_3840.png"
+      },
+      {
+        "contentLength": 2939216,
+        "resolution": "1440x810",
+        "tags": [
+          "preview",
+          "tiled"
+        ],
+        "uri": "uebjabcr_PopupTiled_1440.png"
+      },
+      {
+        "contentLength": 5134005,
+        "resolution": "1920x1080",
+        "tags": [
+          "preview",
+          "tiled"
+        ],
+        "uri": "uebjabcr_PopupTiled_1920.png"
+      },
+      {
+        "contentLength": 10948869,
+        "resolution": "2880x1620",
+        "tags": [
+          "preview",
+          "tiled",
+          "retina"
+        ],
+        "uri": "uebjabcr_PopupTiled_2880.png"
+      },
+      {
+        "contentLength": 16619638,
+        "resolution": "3840x2160",
+        "tags": [
+          "preview",
+          "tiled",
+          "retina"
+        ],
+        "uri": "uebjabcr_PopupTiled_3840.png"
+      },
+      {
+        "contentLength": 2850553,
+        "resolution": "1440x810",
+        "tags": [
+          "preview"
+        ],
+        "uri": "uebjabcr_Popup_1440.png"
+      },
+      {
+        "contentLength": 4964825,
+        "resolution": "1920x1080",
+        "tags": [
+          "preview"
+        ],
+        "uri": "uebjabcr_Popup_1920.png"
+      },
+      {
+        "contentLength": 10712241,
+        "resolution": "2880x1620",
+        "tags": [
+          "preview",
+          "retina"
+        ],
+        "uri": "uebjabcr_Popup_2880.png"
+      },
+      {
+        "contentLength": 16728057,
+        "resolution": "3840x2160",
+        "tags": [
+          "preview",
+          "retina"
+        ],
+        "uri": "uebjabcr_Popup_3840.png"
+      }
+    ],
+    "relativeSize": "1x1",
+    "scaleReferences": []
+  },
+  "process_date": "2024-04-17 04:50:58",
+  "properties": [],
+  "referencePreviews": {
+    "maps": [],
+    "models": []
+  },
+  "references": [],
+  "revised": false,
+  "semanticTags": {
+    "asset_type": "surface",
+    "color": [
+      "white",
+      "blue"
+    ],
+    "contains": [
+      "Ice",
+      "Snow",
+      "Glacier"
+    ],
+    "country": "Sweden",
+    "descriptive": [
+      "frozen",
+      "Rough",
+      "Melting"
+    ],
+    "environment": [
+      "tundra biome",
+      "taiga biome"
+    ],
+    "industry": [
+      "archviz",
+      "games",
+      "VFX"
+    ],
+    "interior_exterior": [
+      "exterior"
+    ],
+    "maxSize": 0.5,
+    "minSize": 0.5,
+    "name": "Ice Wall",
+    "region": "Europe",
+    "season": [
+      "Winter"
+    ],
+    "state": [
+      "old"
+    ],
+    "subject_matter": "nature",
+    "theme": [
+      "Mountain",
+      "glacier",
+      "Cliffs",
+      "Cold",
+      "Arctic",
+      "Frost",
+      "Outdoors"
+    ]
+  },
+  "tags": [
+    "white",
+    "blue",
+    "mountain",
+    "glacier",
+    "ice",
+    "snow",
+    "frozen"
+  ],
+  "texelDensity": 16384,
+  "texture_type": "basic",
+  "ue_plugin_archives": [
+    {
+      "contentLength": 345407362,
+      "gltfVersion": "2.0",
+      "tier": 0,
+      "type": "gltf",
+      "uri": "ue_plugin_archives/tier_0/uebjabcr_tier_0.zip",
+      "version": 1
+    },
+    {
+      "contentLength": 103602661,
+      "gltfVersion": "2.0",
+      "tier": 1,
+      "type": "gltf",
+      "uri": "ue_plugin_archives/tier_1/uebjabcr_tier_1.zip",
+      "version": 1
+    },
+    {
+      "contentLength": 26484379,
+      "gltfVersion": "2.0",
+      "tier": 2,
+      "type": "gltf",
+      "uri": "ue_plugin_archives/tier_2/uebjabcr_tier_2.zip",
+      "version": 1
+    },
+    {
+      "contentLength": 2561898,
+      "gltfVersion": "2.0",
+      "tier": 3,
+      "type": "gltf",
+      "uri": "ue_plugin_archives/tier_3/uebjabcr_tier_3.zip",
+      "version": 1
+    }
+  ],
+  "version": 2
+}
