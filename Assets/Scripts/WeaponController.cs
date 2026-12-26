@@ -25,6 +25,7 @@ namespace ScoopZ
 
         private State state;
         private IceCreamRecipe readyRecipe;
+        private IngredientDefinition rawIngredient;
 
         public State CurrentState => state;
         public IceCreamRecipe ReadyRecipe => readyRecipe;
@@ -127,13 +128,19 @@ namespace ScoopZ
                     playerCamera.transform.position +
                     playerCamera.transform.forward * 1.2f,
                     playerCamera.transform.rotation);
+            rawIngredient =
+                hasRecipe
+                    ? null
+                    : inventory.BaseIngredient ??
+                      inventory.Topping;
             projectile.Initialize(
                 hasRecipe ? readyRecipe : null,
                 playerId,
                 deliveryHandler,
                 projectileSpeed,
                 projectileLifetime,
-                playerCamera.transform.forward);
+                playerCamera.transform.forward,
+                rawIngredient);
 
             inventory.Clear();
             readyRecipe = null;

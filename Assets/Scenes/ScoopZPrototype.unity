@@ -223,6 +223,7 @@ MonoBehaviour:
   dashSpeedMultiplier: 2
   dashDuration: 0.18
   dashCooldown: 1.2
+  playerId: 1
 --- !u!114 &1005
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -556,6 +557,7 @@ MonoBehaviour:
   dashSpeedMultiplier: 2
   dashDuration: 0.18
   dashCooldown: 1.2
+  playerId: 2
 --- !u!114 &1025
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1896,7 +1898,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2aece3cf42d508444ba5572b84856bcc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ScoopZ.CustomerSpawner
-  customerPrefab: {fileID: 3778090932443040853, guid: 62d30102f6dd75842989dcc876c2ac4e, type: 3}
+  customerPrefab: {fileID: 3531065581829576609, guid: 62d30102f6dd75842989dcc876c2ac4e, type: 3}
   maximumActiveCustomers: 4
   spawnInterval: 8
   customerMovementSpeed: 1.5

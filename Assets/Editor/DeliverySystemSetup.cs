@@ -119,6 +119,12 @@ namespace ScoopZ.Editor
 
             PlayerInputHandler inputHandler =
                 player.GetComponent<PlayerInputHandler>();
+            PlayerController playerController =
+                player.GetComponent<PlayerController>();
+            if (playerController != null)
+            {
+                playerController.ConfigurePlayerId(playerId);
+            }
             Camera playerCamera =
                 player.GetComponentInChildren<Camera>();
 

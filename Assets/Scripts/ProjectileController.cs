@@ -12,6 +12,7 @@ namespace ScoopZ
         private IceCreamRecipe recipe;
         private int playerId;
         private DeliveryHandler deliveryHandler;
+        private IngredientDefinition rawIngredient;
         private bool resolved;
 
         public void Initialize(
@@ -20,11 +21,13 @@ namespace ScoopZ
             DeliveryHandler handler,
             float speed,
             float lifetime,
-            Vector3 direction)
+            Vector3 direction,
+            IngredientDefinition projectileRawIngredient = null)
         {
             recipe = projectileRecipe;
             playerId = shootingPlayerId;
             deliveryHandler = handler;
+            rawIngredient = projectileRawIngredient;
             resolved = false;
 
             if (projectileRigidbody == null)
@@ -57,20 +60,38 @@ namespace ScoopZ
 
             CustomerController customer =
                 other.GetComponentInParent<CustomerController>();
-            if (customer == null)
+            if (customer != null)
+            {
+                resolved = true;
+                if (deliveryHandler != null)
+                {
+                    deliveryHandler.TryResolve(
+                        customer,
+                        recipe,
+                        playerId);
+                }
+
+                Destroy(gameObject);
+                return;
+            }
+
+            PlayerController targetPlayer =
+                other.GetComponentInParent<PlayerController>();
+            if (targetPlayer == null ||
+                targetPlayer.PlayerId == playerId)
             {
                 return;
             }
 
             resolved = true;
-            if (deliveryHandler != null)
+            targetPlayer.ApplyHitDebuff(4f);
+            PlayerInventory targetInventory =
+                targetPlayer.GetComponent<PlayerInventory>();
+            if (rawIngredient != null &&
+                targetInventory != null)
             {
-                deliveryHandler.TryResolve(
-                    customer,
-                    recipe,
-                    playerId);
+                targetInventory.ReplaceWith(rawIngredient);
             }
-
             Destroy(gameObject);
         }
     }

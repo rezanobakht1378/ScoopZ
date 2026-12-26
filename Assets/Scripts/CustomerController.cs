@@ -15,7 +15,8 @@ namespace ScoopZ
             OrderAssigned,
             OrderCompleted,
             OrderFailed,
-            LeavingArena
+            LeavingArena,
+            RespondingToOtherPlayer
         }
 
         [SerializeField] private float movementSpeed = 1.5f;
@@ -30,11 +31,17 @@ namespace ScoopZ
         private float nextDestinationTime;
         private bool isInitialized;
         private CustomerOrder currentOrder;
+        private Transform responseTarget;
+        private int responseTargetPlayerId;
+        private float responseDeadline;
+        private bool responseTimedOut;
 
         public int CustomerId => customerId;
         public State CurrentState => state;
         public Vector3 Position => transform.position;
         public CustomerOrder CurrentOrder => currentOrder;
+        public bool IsResponding =>
+            state == State.RespondingToOtherPlayer;
 
         public event Action<CustomerController> LeavingArena;
 
@@ -101,7 +108,8 @@ namespace ScoopZ
 
         public void CompleteOrder()
         {
-            if (state != State.OrderAssigned)
+            if (state != State.OrderAssigned &&
+                state != State.RespondingToOtherPlayer)
             {
                 return;
             }
@@ -111,13 +119,43 @@ namespace ScoopZ
 
         public void FailOrder()
         {
-            if (state != State.OrderAssigned)
+            if (state != State.OrderAssigned &&
+                state != State.RespondingToOtherPlayer)
             {
                 return;
             }
 
             state = State.OrderFailed;
         }
+
+        public void BeginResponse(
+            Transform target,
+            int targetPlayerId,
+            float responseDuration)
+        {
+            if (target == null ||
+                !currentOrder.IsValid)
+            {
+                return;
+            }
+
+            responseTarget = target;
+            responseTargetPlayerId = targetPlayerId;
+            responseDeadline =
+                Time.time + responseDuration;
+            responseTimedOut = false;
+            state = State.RespondingToOtherPlayer;
+            ChooseResponseDestination();
+        }
+
+        public bool CanRespond(int playerId)
+        {
+            return state == State.RespondingToOtherPlayer &&
+                   responseTargetPlayerId == playerId &&
+                   Time.time < responseDeadline;
+        }
+
+        public event Action<CustomerController, int> ResponseTimedOut;
 
         public bool TryReceiveDelivery(
             IceCreamRecipe recipe,
@@ -157,6 +195,33 @@ namespace ScoopZ
                 state == State.OrderFailed ||
                 state == State.LeavingArena)
             {
+                MoveTowardDestination();
+                return;
+            }
+
+            if (state == State.RespondingToOtherPlayer)
+            {
+                if (Time.time >= responseDeadline &&
+                    !responseTimedOut)
+                {
+                    responseTimedOut = true;
+                    state = State.OrderFailed;
+                    ResponseTimedOut?.Invoke(
+                        this,
+                        responseTargetPlayerId);
+                    return;
+                }
+
+                if (responseTarget == null)
+                {
+                    return;
+                }
+
+                if (ReachedDestination())
+                {
+                    ChooseResponseDestination();
+                }
+
                 MoveTowardDestination();
                 return;
             }
@@ -226,6 +291,21 @@ namespace ScoopZ
             destination = candidate;
             nextDestinationTime = Time.time +
                 UnityEngine.Random.Range(3f, 6f);
+        }
+
+        private void ChooseResponseDestination()
+        {
+            if (responseTarget == null)
+            {
+                return;
+            }
+
+            Vector2 offset =
+                UnityEngine.Random.insideUnitCircle * 2.5f;
+            destination = new Vector3(
+                responseTarget.position.x + offset.x,
+                transform.position.y,
+                responseTarget.position.z + offset.y);
         }
 
         private void BeginLeaving()

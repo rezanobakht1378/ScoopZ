@@ -16,6 +16,8 @@ namespace ScoopZ
 
         private GUIStyle titleStyle;
         private GUIStyle itemStyle;
+        private GUIStyle scoreLabelStyle;
+        private GUIStyle scoreNumberStyle;
         private bool aimingAtCustomer;
 
         public void Configure(
@@ -90,7 +92,9 @@ namespace ScoopZ
             EnsureStyles();
 
             GUI.depth = 50;
+            DrawScore();
             DrawAimReticle();
+            DrawDirtyVision();
 
             float panelWidth = 220f;
             float panelHeight = 94f;
@@ -142,6 +146,76 @@ namespace ScoopZ
                     $"Press {pickupController.PickupKeyName} to collect",
                     titleStyle);
             }
+        }
+
+        private void DrawScore()
+        {
+            float badgeWidth = 150f;
+            float badgeHeight = 56f;
+            float x =
+                playerId == 1
+                    ? playerViewport.xMin * Screen.width + 20f
+                    : playerViewport.xMax * Screen.width -
+                      badgeWidth - 20f;
+            float y = 20f;
+            Rect badgeRect =
+                new Rect(x, y, badgeWidth, badgeHeight);
+
+            Color previousColor = GUI.color;
+            GUI.color =
+                playerId == 1
+                    ? new Color(0.08f, 0.32f, 0.72f, 1f)
+                    : new Color(0.82f, 0.12f, 0.48f, 1f);
+            GUI.DrawTexture(
+                badgeRect,
+                Texture2D.whiteTexture);
+            GUI.color = previousColor;
+
+            GUI.Label(
+                new Rect(
+                    badgeRect.x + 10f,
+                    badgeRect.y + 8f,
+                    34f,
+                    40f),
+                "\u265B",
+                scoreLabelStyle);
+            GUI.Label(
+                new Rect(
+                    badgeRect.x + 48f,
+                    badgeRect.y + 5f,
+                    40f,
+                    46f),
+                ScoreManager.GetScore(playerId).ToString(),
+                scoreNumberStyle);
+            GUI.Label(
+                new Rect(
+                    badgeRect.x + 92f,
+                    badgeRect.y + 10f,
+                    48f,
+                    36f),
+                $"P{playerId}",
+                scoreLabelStyle);
+        }
+
+        private void DrawDirtyVision()
+        {
+            if (playerController == null ||
+                !playerController.IsHitDebuffed)
+            {
+                return;
+            }
+
+            Rect viewportRect = new Rect(
+                playerViewport.xMin * Screen.width,
+                (1f - playerViewport.yMax) * Screen.height,
+                playerViewport.width * Screen.width,
+                playerViewport.height * Screen.height);
+            Color previousColor = GUI.color;
+            GUI.color = new Color(0.25f, 0.18f, 0.12f, 0.42f);
+            GUI.DrawTexture(
+                viewportRect,
+                Texture2D.whiteTexture);
+            GUI.color = previousColor;
         }
 
         private void DrawAimReticle()
@@ -266,6 +340,28 @@ namespace ScoopZ
                     clipping = TextClipping.Clip
                 };
                 itemStyle.normal.textColor = Color.white;
+            }
+
+            if (scoreLabelStyle == null)
+            {
+                scoreLabelStyle = new GUIStyle(GUI.skin.label)
+                {
+                    fontSize = 20,
+                    fontStyle = FontStyle.Bold,
+                    alignment = TextAnchor.MiddleCenter
+                };
+                scoreLabelStyle.normal.textColor = Color.white;
+            }
+
+            if (scoreNumberStyle == null)
+            {
+                scoreNumberStyle = new GUIStyle(GUI.skin.label)
+                {
+                    fontSize = 30,
+                    fontStyle = FontStyle.Bold,
+                    alignment = TextAnchor.MiddleCenter
+                };
+                scoreNumberStyle.normal.textColor = Color.white;
             }
         }
     }

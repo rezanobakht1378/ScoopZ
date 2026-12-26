@@ -56,5 +56,26 @@ namespace ScoopZ
             topping = null;
             InventoryChanged?.Invoke();
         }
+
+        public void ReplaceWith(IngredientDefinition ingredient)
+        {
+            if (ingredient == null)
+            {
+                return;
+            }
+
+            baseIngredient = null;
+            topping = null;
+            if (ingredient.Category == IngredientCategory.Base)
+            {
+                baseIngredient = ingredient;
+            }
+            else
+            {
+                topping = ingredient;
+            }
+
+            InventoryChanged?.Invoke();
+        }
     }
 }
