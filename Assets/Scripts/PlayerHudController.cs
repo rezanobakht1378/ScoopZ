@@ -90,6 +90,10 @@ namespace ScoopZ
             }
 
             EnsureStyles();
+            titleStyle.alignment =
+                playerId == 1
+                    ? TextAnchor.UpperLeft
+                    : TextAnchor.UpperRight;
 
             GUI.depth = 50;
             DrawScore();
@@ -98,8 +102,13 @@ namespace ScoopZ
 
             float panelWidth = 220f;
             float panelHeight = 94f;
+            float panelX =
+                playerId == 1
+                    ? playerViewport.xMin * Screen.width + 20f
+                    : playerViewport.xMax * Screen.width -
+                      panelWidth - 20f;
             Rect panelRect = new Rect(
-                playerViewport.xMin * Screen.width + 20f,
+                panelX,
                 Screen.height - panelHeight - 20f,
                 panelWidth,
                 panelHeight);
@@ -114,24 +123,31 @@ namespace ScoopZ
                 $"P{playerId} ITEMS",
                 titleStyle);
 
-            DrawItem(
-                panelRect.x + 12f,
-                panelRect.y + 36f,
-                "BASE",
-                inventory.BaseIngredient);
-            DrawItem(
-                panelRect.x + 112f,
-                panelRect.y + 36f,
-                "TOPPING",
-                inventory.Topping);
-
-            if (playerController != null)
+            if (playerId == 1)
             {
-                DrawDashCharge(
+                DrawItem(
                     panelRect.x + 12f,
-                    panelRect.y + 78f,
-                    panelRect.width - 24f,
-                    playerController.DashCharge01);
+                    panelRect.y + 36f,
+                    "BASE",
+                    inventory.BaseIngredient);
+                DrawItem(
+                    panelRect.x + 112f,
+                    panelRect.y + 36f,
+                    "TOPPING",
+                    inventory.Topping);
+            }
+            else
+            {
+                DrawItem(
+                    panelRect.x + 12f,
+                    panelRect.y + 36f,
+                    "TOPPING",
+                    inventory.Topping);
+                DrawItem(
+                    panelRect.x + 112f,
+                    panelRect.y + 36f,
+                    "BASE",
+                    inventory.BaseIngredient);
             }
 
             if (pickupController != null &&
@@ -151,7 +167,7 @@ namespace ScoopZ
         private void DrawScore()
         {
             float badgeWidth = 150f;
-            float badgeHeight = 56f;
+            float badgeHeight = 72f;
             float x =
                 playerId == 1
                     ? playerViewport.xMin * Screen.width + 20f
@@ -171,30 +187,69 @@ namespace ScoopZ
                 Texture2D.whiteTexture);
             GUI.color = previousColor;
 
-            GUI.Label(
-                new Rect(
+            if (playerId == 1)
+            {
+                GUI.Label(
+                    new Rect(
+                        badgeRect.x + 10f,
+                        badgeRect.y + 8f,
+                        34f,
+                        40f),
+                    "\u265B",
+                    scoreLabelStyle);
+                GUI.Label(
+                    new Rect(
+                        badgeRect.x + 48f,
+                        badgeRect.y + 5f,
+                        40f,
+                        46f),
+                    ScoreManager.GetScore(playerId).ToString(),
+                    scoreNumberStyle);
+                GUI.Label(
+                    new Rect(
+                        badgeRect.x + 92f,
+                        badgeRect.y + 10f,
+                        48f,
+                        36f),
+                    $"P{playerId}",
+                    scoreLabelStyle);
+            }
+            else
+            {
+                GUI.Label(
+                    new Rect(
+                        badgeRect.x + 92f,
+                        badgeRect.y + 8f,
+                        34f,
+                        40f),
+                    "\u265B",
+                    scoreLabelStyle);
+                GUI.Label(
+                    new Rect(
+                        badgeRect.x + 48f,
+                        badgeRect.y + 5f,
+                        40f,
+                        46f),
+                    ScoreManager.GetScore(playerId).ToString(),
+                    scoreNumberStyle);
+                GUI.Label(
+                    new Rect(
+                        badgeRect.x + 10f,
+                        badgeRect.y + 10f,
+                        48f,
+                        36f),
+                    $"P{playerId}",
+                    scoreLabelStyle);
+            }
+
+            if (playerController != null)
+            {
+                DrawDashCharge(
                     badgeRect.x + 10f,
-                    badgeRect.y + 8f,
-                    34f,
-                    40f),
-                "\u265B",
-                scoreLabelStyle);
-            GUI.Label(
-                new Rect(
-                    badgeRect.x + 48f,
-                    badgeRect.y + 5f,
-                    40f,
-                    46f),
-                ScoreManager.GetScore(playerId).ToString(),
-                scoreNumberStyle);
-            GUI.Label(
-                new Rect(
-                    badgeRect.x + 92f,
-                    badgeRect.y + 10f,
-                    48f,
-                    36f),
-                $"P{playerId}",
-                scoreLabelStyle);
+                    badgeRect.y + 58f,
+                    badgeRect.width - 20f,
+                    playerController.DashCharge01);
+            }
         }
 
         private void DrawDirtyVision()
@@ -305,16 +360,37 @@ namespace ScoopZ
             float width,
             float charge)
         {
-            GUI.Box(
-                new Rect(x, y, width, 8f),
-                GUIContent.none);
             Color previousColor = GUI.color;
-            GUI.color = charge >= 1f
-                ? new Color(0.2f, 0.8f, 1f, 1f)
-                : new Color(0.5f, 0.55f, 0.65f, 1f);
-            GUI.DrawTexture(
-                new Rect(x + 2f, y + 2f, (width - 4f) * charge, 4f),
-                Texture2D.whiteTexture);
+            float segmentGap = 4f;
+            float segmentWidth =
+                (width - segmentGap * 2f) / 3f;
+            for (int i = 0; i < 3; i++)
+            {
+                float segmentCharge =
+                    Mathf.Clamp01(charge * 3f - i);
+                Rect segmentRect =
+                    new Rect(
+                        x + i * (segmentWidth + segmentGap),
+                        y,
+                        segmentWidth,
+                        6f);
+                GUI.color =
+                    new Color(0.25f, 0.25f, 0.32f, 1f);
+                GUI.DrawTexture(
+                    segmentRect,
+                    Texture2D.whiteTexture);
+                GUI.color =
+                    segmentCharge > 0f
+                        ? new Color(0.2f, 0.85f, 1f, 1f)
+                        : new Color(0.25f, 0.25f, 0.32f, 1f);
+                GUI.DrawTexture(
+                    new Rect(
+                        segmentRect.x,
+                        segmentRect.y,
+                        segmentRect.width * segmentCharge,
+                        segmentRect.height),
+                    Texture2D.whiteTexture);
+            }
             GUI.color = previousColor;
         }
 
