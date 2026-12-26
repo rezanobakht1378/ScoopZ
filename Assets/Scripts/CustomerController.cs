@@ -1,4 +1,5 @@
 using System;
+using ithappy.Creative_Characters_FREE.Controller;
 using UnityEngine;
 
 namespace ScoopZ
@@ -81,6 +82,14 @@ namespace ScoopZ
                 new Vector3(0f, -1f, 0f);
             characterVisual.transform.localRotation =
                 Quaternion.identity;
+
+            MovePlayerInput legacyInput =
+                characterVisual.GetComponentInChildren<MovePlayerInput>(
+                    true);
+            if (legacyInput != null)
+            {
+                legacyInput.enabled = false;
+            }
         }
 
         public void Initialize(

@@ -14,7 +14,7 @@ namespace ScoopZ.Editor
         private const string BaseMeshPath =
             "Assets/ithappy/Creative_Characters_FREE/Prefabs/Base_Mesh.prefab";
         private const string CharacterFolder =
-            "Assets/ithappy/Creative_Characters_FREE/Prefabs";
+            "Assets/ithappy/Creative_Characters_FREE/Saved_Characters";
 
         static CustomerFoundationSetup()
         {
@@ -66,13 +66,17 @@ namespace ScoopZ.Editor
                 new[]
                 {
                     AssetDatabase.LoadAssetAtPath<GameObject>(
-                        $"{CharacterFolder}/Base_Mesh.prefab"),
+                        $"{CharacterFolder}/Character1/Character 3.prefab"),
                     AssetDatabase.LoadAssetAtPath<GameObject>(
-                        $"{CharacterFolder}/Body/Body_010.prefab"),
+                        $"{CharacterFolder}/Character2/Character.prefab"),
                     AssetDatabase.LoadAssetAtPath<GameObject>(
-                        $"{CharacterFolder}/Costumes/Costume_13_001.prefab"),
+                        $"{CharacterFolder}/Character3/Character.prefab"),
                     AssetDatabase.LoadAssetAtPath<GameObject>(
-                        $"{CharacterFolder}/Outfit/Outfit_010.prefab")
+                        $"{CharacterFolder}/Character4/Character 1.prefab"),
+                    AssetDatabase.LoadAssetAtPath<GameObject>(
+                        $"{CharacterFolder}/Character5/Character.prefab"),
+                    AssetDatabase.LoadAssetAtPath<GameObject>(
+                        $"{CharacterFolder}/Character6/Character.prefab")
                 });
 
             EditorSceneManager.MarkSceneDirty(

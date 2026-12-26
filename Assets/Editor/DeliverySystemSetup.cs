@@ -190,21 +190,13 @@ namespace ScoopZ.Editor
                 IngredientDefinition definition =
                     AssetDatabase.LoadAssetAtPath<IngredientDefinition>(
                         $"{DataFolder}/{baseIds[i]}.asset");
-                string modelName = "Vanil";
-                string modelPath =
-                    $"{IngredientModelFolder}/IceCreams.blend";
-                string materialPath =
-                    $"{IngredientMaterialFolder}/" +
-                    (baseIds[i] == "Vanilla"
-                        ? "Banana.mat"
-                        : $"{baseIds[i]}.mat");
                 entries[index++] = CreateIngredientEntry(
                     definition,
                     PrimitiveType.Sphere,
                     new Vector3(-6f + i * 2f, 0.135f, 4f),
-                    modelPath,
-                    modelName,
-                    materialPath);
+                    null,
+                    null,
+                    null);
             }
 
             for (int i = 0; i < toppingIds.Length; i++)
