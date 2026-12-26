@@ -134,7 +134,7 @@ namespace ScoopZ
             {
                 Vector3 candidate = new Vector3(
                     Random.Range(arenaMinimum.x, arenaMaximum.x),
-                    0f,
+                    GetCustomerFloorY(),
                     Random.Range(arenaMinimum.y, arenaMaximum.y));
 
                 if (!IsFarEnoughFromPlayers(candidate) ||
@@ -148,6 +148,24 @@ namespace ScoopZ
             }
 
             return false;
+        }
+
+        private float GetCustomerFloorY()
+        {
+            CapsuleCollider collider =
+                customerPrefab.GetComponent<CapsuleCollider>();
+            float height =
+                collider == null
+                    ? 2f
+                    : collider.height;
+            float scaleY =
+                Mathf.Abs(customerPrefab.transform.localScale.y);
+            float centerY =
+                collider == null
+                    ? 0f
+                    : collider.center.y;
+            return height * scaleY * 0.5f +
+                   centerY * scaleY;
         }
 
         private bool IsFarEnoughFromPlayers(Vector3 candidate)

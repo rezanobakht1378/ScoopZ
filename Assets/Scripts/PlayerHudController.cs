@@ -8,23 +8,28 @@ namespace ScoopZ
         [SerializeField] private PlayerInventory inventory;
         [SerializeField] private PlayerController playerController;
         [SerializeField] private PlayerPickupController pickupController;
+        [SerializeField] private Camera playerCamera;
         [SerializeField] private int playerId = 1;
+        [SerializeField] private float aimDistance = 12f;
         [SerializeField] private Rect playerViewport =
             new Rect(0f, 0f, 0.5f, 1f);
 
         private GUIStyle titleStyle;
         private GUIStyle itemStyle;
+        private bool aimingAtCustomer;
 
         public void Configure(
             PlayerInventory playerInventory,
             PlayerController controller,
             PlayerPickupController pickup,
+            Camera camera,
             int id,
             Rect viewport)
         {
             inventory = playerInventory;
             playerController = controller;
             pickupController = pickup;
+            playerCamera = camera;
             playerId = id;
             playerViewport = viewport;
         }
@@ -46,6 +51,33 @@ namespace ScoopZ
                 pickupController =
                     GetComponent<PlayerPickupController>();
             }
+
+            if (playerCamera == null)
+            {
+                playerCamera = GetComponentInChildren<Camera>();
+            }
+        }
+
+        private void Update()
+        {
+            aimingAtCustomer = false;
+            if (playerCamera == null)
+            {
+                return;
+            }
+
+            Ray aimRay =
+                playerCamera.ViewportPointToRay(
+                    new Vector3(0.5f, 0.5f, 0f));
+            if (Physics.Raycast(
+                    aimRay,
+                    out RaycastHit hit,
+                    aimDistance))
+            {
+                aimingAtCustomer =
+                    hit.collider.GetComponentInParent<CustomerController>() !=
+                    null;
+            }
         }
 
         private void OnGUI()
@@ -58,6 +90,7 @@ namespace ScoopZ
             EnsureStyles();
 
             GUI.depth = 50;
+            DrawAimReticle();
 
             float panelWidth = 220f;
             float panelHeight = 94f;
@@ -109,6 +142,63 @@ namespace ScoopZ
                     $"Press {pickupController.PickupKeyName} to collect",
                     titleStyle);
             }
+        }
+
+        private void DrawAimReticle()
+        {
+            float centerX =
+                (playerViewport.xMin +
+                 playerViewport.width * 0.5f) *
+                Screen.width;
+            float centerY =
+                (1f - playerViewport.yMin -
+                 playerViewport.height * 0.5f) *
+                Screen.height;
+            float size = 18f;
+            float thickness = 2f;
+            float gap = 5f;
+            Color previousColor = GUI.color;
+            GUI.color = aimingAtCustomer
+                ? new Color(0.2f, 1f, 0.35f, 1f)
+                : Color.white;
+
+            GUI.DrawTexture(
+                new Rect(
+                    centerX - size,
+                    centerY - thickness * 0.5f,
+                    size - gap,
+                    thickness),
+                Texture2D.whiteTexture);
+            GUI.DrawTexture(
+                new Rect(
+                    centerX + gap,
+                    centerY - thickness * 0.5f,
+                    size - gap,
+                    thickness),
+                Texture2D.whiteTexture);
+            GUI.DrawTexture(
+                new Rect(
+                    centerX - thickness * 0.5f,
+                    centerY - size,
+                    thickness,
+                    size - gap),
+                Texture2D.whiteTexture);
+            GUI.DrawTexture(
+                new Rect(
+                    centerX - thickness * 0.5f,
+                    centerY + gap,
+                    thickness,
+                    size - gap),
+                Texture2D.whiteTexture);
+            GUI.DrawTexture(
+                new Rect(
+                    centerX - 2f,
+                    centerY - 2f,
+                    4f,
+                    4f),
+                Texture2D.whiteTexture);
+
+            GUI.color = previousColor;
         }
 
         private void DrawItem(

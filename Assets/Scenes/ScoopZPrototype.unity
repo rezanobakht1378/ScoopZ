@@ -289,7 +289,9 @@ MonoBehaviour:
   inventory: {fileID: 1007}
   playerController: {fileID: 1004}
   pickupController: {fileID: 1006}
+  playerCamera: {fileID: 1012}
   playerId: 1
+  aimDistance: 12
   playerViewport:
     serializedVersion: 2
     x: 0
@@ -620,7 +622,9 @@ MonoBehaviour:
   inventory: {fileID: 1027}
   playerController: {fileID: 1024}
   pickupController: {fileID: 1026}
+  playerCamera: {fileID: 1032}
   playerId: 2
+  aimDistance: 12
   playerViewport:
     serializedVersion: 2
     x: 0.5
@@ -1047,7 +1051,7 @@ Transform:
   m_GameObject: {fileID: 130814651}
   serializedVersion: 2
   m_LocalRotation: {x: 0.025437096, y: 0.011229025, z: 0.40368804, w: 0.91447407}
-  m_LocalPosition: {x: 2.398, y: 0.537, z: -0.003}
+  m_LocalPosition: {x: 2.398, y: 2.2526572, z: -0.003}
   m_LocalScale: {x: 6.7280397, y: 6.7280397, z: 6.7280397}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1339,7 +1343,7 @@ Transform:
   m_GameObject: {fileID: 587477356}
   serializedVersion: 2
   m_LocalRotation: {x: 0.025437096, y: 0.011229025, z: 0.40368804, w: 0.91447407}
-  m_LocalPosition: {x: 2.5212188, y: 0.42434287, z: 2.239715}
+  m_LocalPosition: {x: 2.5212188, y: 2.14, z: 2.239715}
   m_LocalScale: {x: 6.7280397, y: 6.7280397, z: 6.7280397}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1377,13 +1381,13 @@ MonoBehaviour:
   entries:
   - Definition: {fileID: 11400000, guid: 3f6bc27fe6f096e4bac70f79d418cc84, type: 2}
     Prefab: {fileID: 1884407123089672296, guid: e736533c7ffbe374b990c78680581d92, type: 3}
-    Position: {x: -6, y: 0.5, z: 4}
+    Position: {x: -6, y: 0.135, z: 4}
   - Definition: {fileID: 11400000, guid: 44762f8a034e4fb4896609c7314829e2, type: 2}
     Prefab: {fileID: 7504991586175089273, guid: 50a5af51b32776a4c8f9b5d2575d790c, type: 3}
-    Position: {x: -4, y: 0.5, z: 4}
+    Position: {x: -4, y: 0.135, z: 4}
   - Definition: {fileID: 11400000, guid: d02dacf045b896c43bcab389aac0a792, type: 2}
     Prefab: {fileID: 494912255215706414, guid: 2acc5549e922d34498c399b90e0273dc, type: 3}
-    Position: {x: -2, y: 0.5, z: 4}
+    Position: {x: -2, y: 0.135, z: 4}
   - Definition: {fileID: 11400000, guid: d97631ab874b7b74fbdc44eb81a8f001, type: 2}
     Prefab: {fileID: 8006264552889139410, guid: 2d93cfe87a178b447ba12ed923f7de8d, type: 3}
     Position: {x: -6, y: 0.5, z: -4}
@@ -1641,7 +1645,7 @@ Transform:
   m_GameObject: {fileID: 1046253466}
   serializedVersion: 2
   m_LocalRotation: {x: 0.025437096, y: 0.011229025, z: 0.40368804, w: 0.91447407}
-  m_LocalPosition: {x: 2.442, y: 0.496, z: 1.162}
+  m_LocalPosition: {x: 2.442, y: 2.2116573, z: 1.162}
   m_LocalScale: {x: 6.7280397, y: 6.7280397, z: 6.7280397}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1900,7 +1904,9 @@ MonoBehaviour:
   minimumSpawnDistanceFromPlayers: 3
   arenaMinimum: {x: -9, y: -9}
   arenaMaximum: {x: 9, y: 9}
-  players: []
+  players:
+  - {fileID: 1001}
+  - {fileID: 1021}
   orderGenerator: {fileID: 1518690574}
 --- !u!4 &1969883464
 Transform:

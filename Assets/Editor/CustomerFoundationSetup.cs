@@ -11,6 +11,8 @@ namespace ScoopZ.Editor
     {
         private const string PrefabPath =
             "Assets/Prefabs/Customer.prefab";
+        private const string BaseMeshPath =
+            "Assets/ithappy/Creative_Characters_FREE/Prefabs/Base_Mesh.prefab";
 
         static CustomerFoundationSetup()
         {
@@ -27,15 +29,20 @@ namespace ScoopZ.Editor
                 return;
             }
 
-            if (GameObject.Find("Customer Spawner") != null)
+            GameObject spawnerObject =
+                GameObject.Find("Customer Spawner");
+            if (spawnerObject == null)
             {
-                return;
+                spawnerObject = new GameObject("Customer Spawner");
             }
 
-            GameObject spawnerObject =
-                new GameObject("Customer Spawner");
             CustomerSpawner spawner =
-                spawnerObject.AddComponent<CustomerSpawner>();
+                spawnerObject.GetComponent<CustomerSpawner>();
+            if (spawner == null)
+            {
+                spawner =
+                    spawnerObject.AddComponent<CustomerSpawner>();
+            }
 
             Transform[] players =
             {
@@ -69,15 +76,10 @@ namespace ScoopZ.Editor
             {
                 GameObject prefabContents =
                     PrefabUtility.LoadPrefabContents(PrefabPath);
-                if (prefabContents.GetComponentInChildren<OrderDisplay>() ==
-                    null)
-                {
-                    prefabContents.AddComponent<OrderDisplay>();
-                    PrefabUtility.SaveAsPrefabAsset(
-                        prefabContents,
-                        PrefabPath);
-                }
-
+                ConfigureCustomer(prefabContents);
+                PrefabUtility.SaveAsPrefabAsset(
+                    prefabContents,
+                    PrefabPath);
                 PrefabUtility.UnloadPrefabContents(prefabContents);
                 return AssetDatabase.LoadAssetAtPath<CustomerController>(
                     PrefabPath);
@@ -85,15 +87,8 @@ namespace ScoopZ.Editor
 
             EnsureFolder("Assets", "Prefabs");
 
-            GameObject customer = GameObject.CreatePrimitive(
-                PrimitiveType.Capsule);
-            customer.name = "Customer";
-            customer.transform.localScale = new Vector3(0.75f, 1f, 0.75f);
-
-            Renderer renderer = customer.GetComponent<Renderer>();
-            renderer.sharedMaterial = CreateCustomerMaterial();
-            customer.AddComponent<CustomerController>();
-            customer.AddComponent<OrderDisplay>();
+            GameObject customer = new GameObject("Customer");
+            ConfigureCustomer(customer);
 
             CustomerController controller =
                 PrefabUtility.SaveAsPrefabAsset(
@@ -104,33 +99,81 @@ namespace ScoopZ.Editor
             return controller;
         }
 
-        private static Material CreateCustomerMaterial()
+        private static void ConfigureCustomer(GameObject customer)
         {
-            const string materialPath =
-                "Assets/Prefabs/CustomerMaterial.mat";
-            Material existing =
-                AssetDatabase.LoadAssetAtPath<Material>(materialPath);
-            if (existing != null)
+            customer.name = "Customer";
+            customer.transform.localPosition = Vector3.zero;
+            customer.transform.localRotation = Quaternion.identity;
+            customer.transform.localScale = Vector3.one;
+
+            MeshFilter meshFilter =
+                customer.GetComponent<MeshFilter>();
+            if (meshFilter != null)
             {
-                return existing;
+                Object.DestroyImmediate(meshFilter);
             }
 
-            Shader shader =
-                Shader.Find("Universal Render Pipeline/Lit");
-            if (shader == null)
+            MeshRenderer meshRenderer =
+                customer.GetComponent<MeshRenderer>();
+            if (meshRenderer != null)
+            {
+                Object.DestroyImmediate(meshRenderer);
+            }
+
+            for (int i = customer.transform.childCount - 1; i >= 0; i--)
+            {
+                Transform child = customer.transform.GetChild(i);
+                if (child.name == "Base_Mesh")
+                {
+                    Object.DestroyImmediate(child.gameObject);
+                }
+            }
+
+            GameObject baseMesh =
+                AssetDatabase.LoadAssetAtPath<GameObject>(BaseMeshPath);
+            if (baseMesh == null)
             {
                 Debug.LogError(
-                    "The Universal Render Pipeline/Lit shader could not be found.");
-                return null;
+                    $"Customer setup could not load '{BaseMeshPath}'.");
+                return;
             }
 
-            Material material = new Material(shader)
+            GameObject baseMeshInstance =
+                PrefabUtility.InstantiatePrefab(baseMesh) as GameObject;
+            if (baseMeshInstance == null)
             {
-                name = "CustomerMaterial"
-            };
-            material.SetColor("_BaseColor", new Color(0.9f, 0.35f, 0.15f));
-            AssetDatabase.CreateAsset(material, materialPath);
-            return material;
+                Debug.LogError(
+                    $"Customer setup could not instantiate '{BaseMeshPath}'.");
+                return;
+            }
+
+            baseMeshInstance.name = "Base_Mesh";
+            baseMeshInstance.transform.SetParent(
+                customer.transform,
+                false);
+            baseMeshInstance.transform.localPosition =
+                new Vector3(0f, -1f, 0f);
+
+            CapsuleCollider collider =
+                customer.GetComponent<CapsuleCollider>();
+            if (collider == null)
+            {
+                collider =
+                    customer.AddComponent<CapsuleCollider>();
+            }
+            collider.radius = 0.5f;
+            collider.height = 2f;
+            collider.center = Vector3.zero;
+
+            if (customer.GetComponent<CustomerController>() == null)
+            {
+                customer.AddComponent<CustomerController>();
+            }
+
+            if (customer.GetComponent<OrderDisplay>() == null)
+            {
+                customer.AddComponent<OrderDisplay>();
+            }
         }
 
         private static void EnsureFolder(string parent, string child)

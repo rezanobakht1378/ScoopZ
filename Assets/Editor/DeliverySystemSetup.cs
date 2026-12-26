@@ -13,6 +13,10 @@ namespace ScoopZ.Editor
             "Assets/ART/Data";
         private const string IngredientFolder =
             "Assets/Prefabs/Ingredients";
+        private const string IngredientModelFolder =
+            "Assets/ART/Models";
+        private const string IngredientMaterialFolder =
+            "Assets/ART/Materials/Ingredients";
 
         static DeliverySystemSetup()
         {
@@ -180,10 +184,21 @@ namespace ScoopZ.Editor
                 IngredientDefinition definition =
                     AssetDatabase.LoadAssetAtPath<IngredientDefinition>(
                         $"{DataFolder}/{baseIds[i]}.asset");
+                string modelName = "Vanil";
+                string modelPath =
+                    $"{IngredientModelFolder}/IceCreams.blend";
+                string materialPath =
+                    $"{IngredientMaterialFolder}/" +
+                    (baseIds[i] == "Vanilla"
+                        ? "Banana.mat"
+                        : $"{baseIds[i]}.mat");
                 entries[index++] = CreateIngredientEntry(
                     definition,
                     PrimitiveType.Sphere,
-                    new Vector3(-6f + i * 2f, 0.5f, 4f));
+                    new Vector3(-6f + i * 2f, 0.135f, 4f),
+                    modelPath,
+                    modelName,
+                    materialPath);
             }
 
             for (int i = 0; i < toppingIds.Length; i++)
@@ -194,7 +209,10 @@ namespace ScoopZ.Editor
                 entries[index++] = CreateIngredientEntry(
                     definition,
                     PrimitiveType.Cube,
-                    new Vector3(-6f + i * 2f, 0.5f, -4f));
+                    new Vector3(-6f + i * 2f, 0.5f, -4f),
+                    null,
+                    null,
+                    null);
             }
 
             return entries;
@@ -204,7 +222,10 @@ namespace ScoopZ.Editor
             CreateIngredientEntry(
                 IngredientDefinition definition,
                 PrimitiveType primitive,
-                Vector3 position)
+                Vector3 position,
+                string modelPath,
+                string modelObjectName,
+                string materialPath)
         {
             IngredientSpawner.SpawnEntry entry =
                 new IngredientSpawner.SpawnEntry
@@ -223,23 +244,50 @@ namespace ScoopZ.Editor
             IngredientPickup prefab =
                 AssetDatabase.LoadAssetAtPath<IngredientPickup>(path);
 
-            if (prefab == null)
+            if (prefab == null ||
+                !string.IsNullOrEmpty(modelPath))
             {
                 GameObject ingredient =
-                    GameObject.CreatePrimitive(primitive);
-                ingredient.name = definition.DisplayName;
-                ingredient.transform.localScale =
-                    Vector3.one * 0.55f;
+                    string.IsNullOrEmpty(modelPath)
+                        ? GameObject.CreatePrimitive(primitive)
+                        : CreateModelIngredient(
+                            modelPath,
+                            modelObjectName,
+                            materialPath);
+                if (ingredient == null)
+                {
+                    return entry;
+                }
 
-                Renderer renderer =
-                    ingredient.GetComponent<Renderer>();
-                renderer.sharedMaterial =
-                    CreateIngredientMaterial(definition);
+                ingredient.name = definition.DisplayName;
+                if (string.IsNullOrEmpty(modelPath))
+                {
+                    ingredient.transform.localScale =
+                        Vector3.one * 0.55f;
+                    Renderer renderer =
+                        ingredient.GetComponent<Renderer>();
+                    renderer.sharedMaterial =
+                        CreateIngredientMaterial(definition);
+                }
+
+                if (ingredient.GetComponent<Collider>() == null)
+                {
+                    ingredient.AddComponent<SphereCollider>();
+                }
 
                 IngredientIdentity identity =
-                    ingredient.AddComponent<IngredientIdentity>();
+                    ingredient.GetComponent<IngredientIdentity>();
+                if (identity == null)
+                {
+                    identity =
+                        ingredient.AddComponent<IngredientIdentity>();
+                }
                 identity.Configure(definition);
-                ingredient.AddComponent<IngredientPickup>();
+
+                if (ingredient.GetComponent<IngredientPickup>() == null)
+                {
+                    ingredient.AddComponent<IngredientPickup>();
+                }
 
                 prefab =
                     PrefabUtility.SaveAsPrefabAsset(
@@ -251,6 +299,93 @@ namespace ScoopZ.Editor
 
             entry.Prefab = prefab;
             return entry;
+        }
+
+        private static GameObject CreateModelIngredient(
+            string modelPath,
+            string modelObjectName,
+            string materialPath)
+        {
+            GameObject modelObject = null;
+            foreach (Object asset in
+                AssetDatabase.LoadAllAssetsAtPath(modelPath))
+            {
+                if (asset is GameObject gameObject &&
+                    gameObject.name == modelObjectName)
+                {
+                    modelObject = gameObject;
+                    break;
+                }
+            }
+
+            if (modelObject == null)
+            {
+                Debug.LogError(
+                    $"Ingredient model '{modelObjectName}' was not found in '{modelPath}'.");
+                return null;
+            }
+
+            GameObject ingredient =
+                Object.Instantiate(modelObject);
+            ingredient.transform.localRotation = Quaternion.identity;
+            ingredient.transform.localScale =
+                modelObject.transform.localScale * 0.55f;
+            ingredient.transform.localPosition = Vector3.zero;
+
+            Material material =
+                AssetDatabase.LoadAssetAtPath<Material>(materialPath);
+            if (material == null)
+            {
+                Debug.LogError(
+                    $"Ingredient material '{materialPath}' could not be loaded.");
+                Object.DestroyImmediate(ingredient);
+                return null;
+            }
+
+            Renderer[] renderers =
+                ingredient.GetComponentsInChildren<Renderer>(true);
+            foreach (Renderer renderer in renderers)
+            {
+                Material[] materials =
+                    new Material[renderer.sharedMaterials.Length];
+                for (int i = 0; i < materials.Length; i++)
+                {
+                    materials[i] = material;
+                }
+                renderer.sharedMaterials = materials;
+            }
+
+            if (renderers.Length > 0)
+            {
+                Bounds bounds = renderers[0].bounds;
+                for (int i = 1; i < renderers.Length; i++)
+                {
+                    bounds.Encapsulate(renderers[i].bounds);
+                }
+
+                SphereCollider collider =
+                    ingredient.GetComponent<SphereCollider>();
+                if (collider == null)
+                {
+                    collider =
+                        ingredient.AddComponent<SphereCollider>();
+                }
+
+                collider.center = Vector3.zero;
+                collider.radius =
+                    Mathf.Max(
+                        bounds.extents.x,
+                        Mathf.Max(
+                            bounds.extents.y,
+                            bounds.extents.z)) /
+                    Mathf.Max(
+                        ingredient.transform.localScale.x,
+                        Mathf.Max(
+                            ingredient.transform.localScale.y,
+                            ingredient.transform.localScale.z));
+            }
+
+            return ingredient;
         }
 
         private static Material CreateIngredientMaterial(

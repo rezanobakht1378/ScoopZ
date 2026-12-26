@@ -24,6 +24,12 @@ namespace ScoopZ
         private readonly System.Collections.Generic.HashSet<IngredientDefinition>
             requiredDefinitions =
             new System.Collections.Generic.HashSet<IngredientDefinition>();
+        private readonly HashSet<IngredientDefinition>
+            previousRequiredDefinitions =
+            new HashSet<IngredientDefinition>();
+        private readonly HashSet<IngredientDefinition>
+            consumedDefinitions =
+            new HashSet<IngredientDefinition>();
         private readonly Dictionary<IngredientDefinition,
             Queue<IngredientPickup>> ingredientPool =
             new Dictionary<IngredientDefinition, Queue<IngredientPickup>>();
@@ -46,11 +52,15 @@ namespace ScoopZ
 
         public void ResetSpawner()
         {
+            consumedDefinitions.Clear();
+            previousRequiredDefinitions.Clear();
             for (int i = spawnedIngredients.Count - 1; i >= 0; i--)
             {
                 if (spawnedIngredients[i] != null)
                 {
-                    ReleaseIngredient(spawnedIngredients[i]);
+                    ReleaseIngredient(
+                        spawnedIngredients[i],
+                        false);
                 }
             }
 
@@ -88,6 +98,27 @@ namespace ScoopZ
                 }
             }
 
+            foreach (IngredientDefinition definition in
+                requiredDefinitions)
+            {
+                if (!previousRequiredDefinitions.Contains(definition))
+                {
+                    consumedDefinitions.Remove(definition);
+                }
+            }
+
+            foreach (IngredientDefinition definition in
+                previousRequiredDefinitions)
+            {
+                if (!requiredDefinitions.Contains(definition))
+                {
+                    consumedDefinitions.Remove(definition);
+                }
+            }
+
+            previousRequiredDefinitions.Clear();
+            previousRequiredDefinitions.UnionWith(requiredDefinitions);
+
             spawnedIngredients.RemoveAll(ingredient => ingredient == null);
             for (int i = spawnedIngredients.Count - 1; i >= 0; i--)
             {
@@ -98,7 +129,9 @@ namespace ScoopZ
                 if (identity == null ||
                     !requiredDefinitions.Contains(identity.Definition))
                 {
-                    ReleaseIngredient(ingredient);
+                    ReleaseIngredient(
+                        ingredient,
+                        false);
                 }
             }
 
@@ -111,7 +144,8 @@ namespace ScoopZ
             {
                 if (entry.Prefab == null ||
                     entry.Definition == null ||
-                    !requiredDefinitions.Contains(entry.Definition))
+                    !requiredDefinitions.Contains(entry.Definition) ||
+                    consumedDefinitions.Contains(entry.Definition))
                 {
                     continue;
                 }
@@ -142,7 +176,7 @@ namespace ScoopZ
                     Quaternion.identity);
                 ingredient.gameObject.SetActive(true);
                 ingredient.name = entry.Definition.DisplayName;
-                ingredient.ConfigurePool(ReleaseIngredient);
+                ingredient.ConfigurePool(ReleaseCollectedIngredient);
                 spawnedIngredients.Add(ingredient);
             }
         }
@@ -160,7 +194,15 @@ namespace ScoopZ
             return Instantiate(entry.Prefab);
         }
 
-        private void ReleaseIngredient(IngredientPickup ingredient)
+        private void ReleaseCollectedIngredient(
+            IngredientPickup ingredient)
+        {
+            ReleaseIngredient(ingredient, true);
+        }
+
+        private void ReleaseIngredient(
+            IngredientPickup ingredient,
+            bool markConsumed)
         {
             if (ingredient == null)
             {
@@ -172,6 +214,13 @@ namespace ScoopZ
 
             IngredientIdentity identity =
                 ingredient.GetComponent<IngredientIdentity>();
+            if (markConsumed &&
+                identity != null &&
+                identity.Definition != null)
+            {
+                consumedDefinitions.Add(identity.Definition);
+            }
+
             if (identity == null ||
                 identity.Definition == null)
             {

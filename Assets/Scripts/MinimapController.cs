@@ -43,11 +43,22 @@ namespace ScoopZ
                 return;
             }
 
+            float rectWidth =
+                minimapRect.width * Screen.width;
+            float rectHeight =
+                minimapRect.height * Screen.height;
+            float side = Mathf.Min(rectWidth, rectHeight);
+            float rectX =
+                minimapRect.xMin * Screen.width +
+                (rectWidth - side) * 0.5f;
+            float rectY =
+                (1f - minimapRect.yMax) * Screen.height +
+                (rectHeight - side) * 0.5f;
             Rect screenRect = new Rect(
-                minimapRect.xMin * Screen.width,
-                (1f - minimapRect.yMax) * Screen.height,
-                minimapRect.width * Screen.width,
-                minimapRect.height * Screen.height);
+                rectX,
+                rectY,
+                side,
+                side);
 
             GUI.depth = 50;
             Graphics.DrawTexture(
