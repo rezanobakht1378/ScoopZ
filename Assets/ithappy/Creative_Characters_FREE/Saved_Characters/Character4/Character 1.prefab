@@ -14,6 +14,9 @@ GameObject:
   - component: {fileID: 6436284636213064859}
   - component: {fileID: 4184460367247028139}
   - component: {fileID: 7879797231386473609}
+  - component: {fileID: 7127377660358764059}
+  - component: {fileID: 5201191782905011357}
+  - component: {fileID: -612778790196305436}
   m_Layer: 0
   m_Name: Character 1
   m_TagString: Untagged
@@ -158,6 +161,60 @@ MonoBehaviour:
   m_MouseX: Mouse X
   m_MouseY: Mouse Y
   m_MouseScroll: Mouse ScrollWheel
+--- !u!114 &7127377660358764059
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 223286669394545300}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 168b8129d70229a489a6c614e43f829e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ScoopZ.OrderDisplay
+  displayOffset: {x: 0, y: 2.2, z: 0}
+  indicatorSize: 0.35
+--- !u!136 &5201191782905011357
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 223286669394545300}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.5
+  m_Height: 1
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &-612778790196305436
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 223286669394545300}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe2ed7967779c4546ae05c25a34cad0c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ScoopZ.CustomerController
+  movementSpeed: 1.5
+  arrivalDistance: 0.35
+  minDestinationDistance: 2
+  arenaMin: {x: -9, y: -9}
+  arenaMax: {x: 9, y: 9}
 --- !u!1 &463730233240203811
 GameObject:
   m_ObjectHideFlags: 0

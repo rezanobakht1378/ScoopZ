@@ -12,12 +12,14 @@ namespace ScoopZ
         [SerializeField] private float dashSpeedMultiplier = 2f;
         [SerializeField] private float dashDuration = 0.18f;
         [SerializeField] private float dashCooldown = 1.2f;
+        [SerializeField] private int maxDashCharges = 3;
         [SerializeField] private int playerId = 1;
 
         private CharacterController characterController;
         private float verticalVelocity;
         private float dashTimer;
-        private float dashCooldownTimer;
+        private float dashRechargeTimer;
+        private int dashCharges;
         private float stunTimer;
         private float hitDebuffTimer;
 
@@ -25,10 +27,14 @@ namespace ScoopZ
         public bool IsHitDebuffed => hitDebuffTimer > 0f;
         public int PlayerId => playerId;
         public float DashCharge01 =>
-            dashCooldown <= 0f
+            maxDashCharges <= 0
                 ? 1f
                 : Mathf.Clamp01(
-                    1f - dashCooldownTimer / dashCooldown);
+                    (dashCharges +
+                     (dashCooldown <= 0f
+                         ? 1f
+                         : 1f - dashRechargeTimer / dashCooldown)) /
+                    maxDashCharges);
 
         public void Configure(PlayerInputHandler handler, float speed, float gravity)
         {
@@ -59,6 +65,8 @@ namespace ScoopZ
             {
                 inputHandler = GetComponent<PlayerInputHandler>();
             }
+
+            dashCharges = Mathf.Max(1, maxDashCharges);
         }
 
         private void Update()
@@ -77,16 +85,34 @@ namespace ScoopZ
                 Mathf.Max(0f, hitDebuffTimer - Time.deltaTime);
 
             if (inputHandler.DashPressed &&
-                dashCooldownTimer <= 0f &&
+                dashCharges > 0 &&
                 inputHandler.Movement.sqrMagnitude > 0.01f)
             {
                 dashTimer = dashDuration;
-                dashCooldownTimer = dashCooldown;
+                dashCharges--;
+                if (dashCharges < maxDashCharges &&
+                    dashRechargeTimer <= 0f)
+                {
+                    dashRechargeTimer = dashCooldown;
+                }
             }
 
             dashTimer = Mathf.Max(0f, dashTimer - Time.deltaTime);
-            dashCooldownTimer =
-                Mathf.Max(0f, dashCooldownTimer - Time.deltaTime);
+            if (dashCharges < maxDashCharges)
+            {
+                dashRechargeTimer =
+                    Mathf.Max(
+                        0f,
+                        dashRechargeTimer - Time.deltaTime);
+                if (dashRechargeTimer <= 0f)
+                {
+                    dashCharges++;
+                    if (dashCharges < maxDashCharges)
+                    {
+                        dashRechargeTimer = dashCooldown;
+                    }
+                }
+            }
 
             float currentMovementSpeed =
                 movementSpeed *

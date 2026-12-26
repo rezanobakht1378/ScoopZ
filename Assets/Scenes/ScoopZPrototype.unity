@@ -223,6 +223,7 @@ MonoBehaviour:
   dashSpeedMultiplier: 2
   dashDuration: 0.18
   dashCooldown: 1.2
+  maxDashCharges: 3
   playerId: 1
 --- !u!114 &1005
 MonoBehaviour:
@@ -557,6 +558,7 @@ MonoBehaviour:
   dashSpeedMultiplier: 2
   dashDuration: 0.18
   dashCooldown: 1.2
+  maxDashCharges: 3
   playerId: 2
 --- !u!114 &1025
 MonoBehaviour:

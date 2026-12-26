@@ -3177,6 +3177,9 @@ GameObject:
   - component: {fileID: 834762880643995655}
   - component: {fileID: 47954011201556855}
   - component: {fileID: 7883923360813308044}
+  - component: {fileID: 3522914153911263942}
+  - component: {fileID: 9037210055218808923}
+  - component: {fileID: -4835156258584306919}
   m_Layer: 0
   m_Name: Character
   m_TagString: Untagged
@@ -3321,6 +3324,60 @@ MonoBehaviour:
   m_MouseX: Mouse X
   m_MouseY: Mouse Y
   m_MouseScroll: Mouse ScrollWheel
+--- !u!136 &3522914153911263942
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8986058507682213016}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.5
+  m_Height: 1
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &9037210055218808923
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8986058507682213016}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe2ed7967779c4546ae05c25a34cad0c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ScoopZ.CustomerController
+  movementSpeed: 1.5
+  arrivalDistance: 0.35
+  minDestinationDistance: 2
+  arenaMin: {x: -9, y: -9}
+  arenaMax: {x: 9, y: 9}
+--- !u!114 &-4835156258584306919
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8986058507682213016}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 168b8129d70229a489a6c614e43f829e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ScoopZ.OrderDisplay
+  displayOffset: {x: 0, y: 2.2, z: 0}
+  indicatorSize: 0.35
 --- !u!1 &9038789361398417297
 GameObject:
   m_ObjectHideFlags: 0
