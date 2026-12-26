@@ -1910,6 +1910,11 @@ MonoBehaviour:
   - {fileID: 1001}
   - {fileID: 1021}
   orderGenerator: {fileID: 1518690574}
+  characterPrefabs:
+  - {fileID: 7312575046814370627, guid: 602b521cccd640c3870c75c254938a10, type: 3}
+  - {fileID: 146935546818660778, guid: ee138c85834c476081ca97e2acf74432, type: 3}
+  - {fileID: 766723520473918103, guid: 9a8349ef45cf4de6af96c17609af1cf7, type: 3}
+  - {fileID: 7891812628822886358, guid: 1b532ce483664b4cb643729a6e427058, type: 3}
 --- !u!4 &1969883464
 Transform:
   m_ObjectHideFlags: 0

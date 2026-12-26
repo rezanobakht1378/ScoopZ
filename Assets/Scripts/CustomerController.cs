@@ -39,6 +39,7 @@ namespace ScoopZ
         private TextMesh angryText;
         private Light angryLight;
         private float angryPulse;
+        private GameObject characterVisual;
 
         public int CustomerId => customerId;
         public State CurrentState => state;
@@ -48,6 +49,39 @@ namespace ScoopZ
             state == State.RespondingToOtherPlayer;
 
         public event Action<CustomerController> LeavingArena;
+
+        public void ConfigureCharacter(GameObject characterPrefab)
+        {
+            if (characterPrefab == null)
+            {
+                return;
+            }
+
+            if (characterVisual != null)
+            {
+                characterVisual.SetActive(false);
+                Destroy(characterVisual);
+            }
+
+            Transform existingBase =
+                transform.Find("Base_Mesh");
+            if (existingBase != null)
+            {
+                existingBase.gameObject.SetActive(false);
+                Destroy(existingBase.gameObject);
+            }
+
+            characterVisual =
+                Instantiate(characterPrefab);
+            characterVisual.name = "Character Visual";
+            characterVisual.transform.SetParent(
+                transform,
+                false);
+            characterVisual.transform.localPosition =
+                new Vector3(0f, -1f, 0f);
+            characterVisual.transform.localRotation =
+                Quaternion.identity;
+        }
 
         public void Initialize(
             int id,

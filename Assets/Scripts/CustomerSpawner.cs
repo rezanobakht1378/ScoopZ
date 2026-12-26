@@ -16,6 +16,7 @@ namespace ScoopZ
         [SerializeField] private Vector2 arenaMaximum = new Vector2(9f, 9f);
         [SerializeField] private Transform[] players;
         [SerializeField] private OrderGenerator orderGenerator;
+        [SerializeField] private GameObject[] characterPrefabs;
 
         private readonly List<CustomerController> activeCustomers =
             new List<CustomerController>();
@@ -50,6 +51,12 @@ namespace ScoopZ
         public void ConfigureOrderGenerator(OrderGenerator generator)
         {
             orderGenerator = generator;
+        }
+
+        public void ConfigureCharacterPrefabs(
+            GameObject[] prefabs)
+        {
+            characterPrefabs = prefabs;
         }
 
         public void ResetSpawner()
@@ -108,6 +115,14 @@ namespace ScoopZ
             CustomerController customer =
                 Instantiate(customerPrefab, spawnPosition, Quaternion.identity);
             customer.name = $"Customer {nextCustomerId + 1}";
+            if (characterPrefabs != null &&
+                characterPrefabs.Length > 0)
+            {
+                GameObject characterPrefab =
+                    characterPrefabs[
+                        nextCustomerId % characterPrefabs.Length];
+                customer.ConfigureCharacter(characterPrefab);
+            }
             customer.Initialize(
                 nextCustomerId++,
                 customerMovementSpeed,
