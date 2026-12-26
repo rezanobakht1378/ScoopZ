@@ -35,6 +35,10 @@ namespace ScoopZ
         private int responseTargetPlayerId;
         private float responseDeadline;
         private bool responseTimedOut;
+        private GameObject angryEffect;
+        private TextMesh angryText;
+        private Light angryLight;
+        private float angryPulse;
 
         public int CustomerId => customerId;
         public State CurrentState => state;
@@ -57,6 +61,7 @@ namespace ScoopZ
             arenaMax = maximumBounds;
             state = State.Spawning;
             isInitialized = true;
+            HideAngryEffect();
             ChooseDestination();
         }
 
@@ -71,6 +76,7 @@ namespace ScoopZ
             }
 
             state = State.EnteringArena;
+            HideAngryEffect();
             ChooseDestination();
         }
 
@@ -115,6 +121,7 @@ namespace ScoopZ
             }
 
             state = State.OrderCompleted;
+            HideAngryEffect();
         }
 
         public void FailOrder()
@@ -126,6 +133,7 @@ namespace ScoopZ
             }
 
             state = State.OrderFailed;
+            ShowAngryEffect();
         }
 
         public void BeginResponse(
@@ -145,6 +153,7 @@ namespace ScoopZ
                 Time.time + responseDuration;
             responseTimedOut = false;
             state = State.RespondingToOtherPlayer;
+            ShowAngryEffect();
             ChooseResponseDestination();
         }
 
@@ -190,6 +199,8 @@ namespace ScoopZ
             {
                 return;
             }
+
+            UpdateAngryEffect();
 
             if (state == State.OrderCompleted ||
                 state == State.OrderFailed ||
@@ -262,6 +273,71 @@ namespace ScoopZ
 
             transform.position += direction.normalized *
                 (movementSpeed * Time.deltaTime);
+        }
+
+        private void ShowAngryEffect()
+        {
+            EnsureAngryEffect();
+            angryEffect.SetActive(true);
+        }
+
+        private void HideAngryEffect()
+        {
+            if (angryEffect != null)
+            {
+                angryEffect.SetActive(false);
+            }
+        }
+
+        private void EnsureAngryEffect()
+        {
+            if (angryEffect != null)
+            {
+                return;
+            }
+
+            angryEffect = new GameObject("Angry Effect");
+            angryEffect.transform.SetParent(transform, false);
+            angryEffect.transform.localPosition =
+                new Vector3(0f, 2.6f, 0f);
+
+            angryText =
+                angryEffect.AddComponent<TextMesh>();
+            angryText.text = "!!!";
+            angryText.anchor = TextAnchor.MiddleCenter;
+            angryText.alignment = TextAlignment.Center;
+            angryText.characterSize = 0.14f;
+            angryText.fontSize = 64;
+            angryText.color =
+                new Color(1f, 0.12f, 0.08f, 1f);
+
+            angryLight =
+                angryEffect.AddComponent<Light>();
+            angryLight.type = LightType.Point;
+            angryLight.color =
+                new Color(1f, 0.08f, 0.03f, 1f);
+            angryLight.range = 2.5f;
+            angryLight.intensity = 1.5f;
+        }
+
+        private void UpdateAngryEffect()
+        {
+            if (angryEffect == null ||
+                !angryEffect.activeSelf)
+            {
+                return;
+            }
+
+            angryPulse += Time.deltaTime * 6f;
+            float pulse =
+                1f + Mathf.Sin(angryPulse) * 0.18f;
+            angryEffect.transform.localScale =
+                Vector3.one * pulse;
+            angryEffect.transform.rotation =
+                Quaternion.LookRotation(
+                    Camera.main != null
+                        ? Camera.main.transform.forward
+                        : Vector3.forward);
         }
 
         private bool ReachedDestination()
