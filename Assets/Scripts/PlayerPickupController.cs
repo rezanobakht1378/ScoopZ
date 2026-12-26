@@ -8,7 +8,13 @@ namespace ScoopZ
         [SerializeField] private PlayerInputHandler inputHandler;
         [SerializeField] private PlayerInventory inventory;
         [SerializeField] private Camera playerCamera;
-        [SerializeField] private float pickupDistance = 3f;
+        [SerializeField] private float pickupDistance = 5f;
+
+        public bool CanCollect { get; private set; }
+        public string PickupKeyName =>
+            inputHandler == null
+                ? "E"
+                : inputHandler.PickupKeyName;
 
         public void Configure(
             PlayerInputHandler handler,
@@ -50,26 +56,50 @@ namespace ScoopZ
             }
 
             inputHandler.ReadInput();
+            CanCollect = FindCollectable() != null;
             if (!inputHandler.PickupPressed)
             {
                 return;
             }
 
-            if (!Physics.Raycast(
-                    playerCamera.transform.position,
-                    playerCamera.transform.forward,
-                    out RaycastHit hit,
-                    pickupDistance))
+            IngredientPickup pickup = FindCollectable();
+            if (pickup == null)
             {
                 return;
             }
 
-            IngredientPickup pickup =
-                hit.collider.GetComponentInParent<IngredientPickup>();
-            if (pickup != null)
+            pickup.TryCollect(inventory);
+        }
+
+        private IngredientPickup FindCollectable()
+        {
+            Collider[] colliders =
+                Physics.OverlapSphere(
+                    playerCamera.transform.position,
+                    pickupDistance);
+            IngredientPickup nearestPickup = null;
+            float nearestDistance = float.MaxValue;
+
+            foreach (Collider collider in colliders)
             {
-                pickup.TryCollect(inventory);
+                IngredientPickup pickup =
+                    collider.GetComponentInParent<IngredientPickup>();
+                if (pickup == null)
+                {
+                    continue;
+                }
+
+                float distance =
+                    (pickup.transform.position -
+                     playerCamera.transform.position).sqrMagnitude;
+                if (distance < nearestDistance)
+                {
+                    nearestDistance = distance;
+                    nearestPickup = pickup;
+                }
             }
+
+            return nearestPickup;
         }
     }
 }

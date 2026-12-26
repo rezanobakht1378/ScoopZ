@@ -6,6 +6,14 @@ namespace ScoopZ
     [RequireComponent(typeof(IngredientIdentity))]
     public sealed class IngredientPickup : MonoBehaviour
     {
+        private System.Action<IngredientPickup> releaseAction;
+
+        public void ConfigurePool(
+            System.Action<IngredientPickup> release)
+        {
+            releaseAction = release;
+        }
+
         public bool TryCollect(PlayerInventory inventory)
         {
             IngredientIdentity identity =
@@ -22,7 +30,15 @@ namespace ScoopZ
                 return false;
             }
 
-            Destroy(gameObject);
+            if (releaseAction != null)
+            {
+                releaseAction(this);
+            }
+            else
+            {
+                Destroy(gameObject);
+            }
+
             return true;
         }
     }

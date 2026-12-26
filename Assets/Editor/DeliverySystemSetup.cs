@@ -72,7 +72,12 @@ namespace ScoopZ.Editor
                 ingredientSpawner =
                     ingredientSpawnerObject.AddComponent<IngredientSpawner>();
             }
-            ingredientSpawner.Configure(entries);
+            CustomerSpawner customerSpawner =
+                GameObject.Find("Customer Spawner")
+                    ?.GetComponent<CustomerSpawner>();
+            ingredientSpawner.Configure(
+                entries,
+                customerSpawner);
 
             ConfigurePlayer(
                 "Player 1",

@@ -18,6 +18,7 @@ namespace ScoopZ
             public Key shoot;
             public Key rotateLeft;
             public Key rotateRight;
+            public Key dash;
         }
 
         [SerializeField] private KeyboardKeyBindings keyBindings;
@@ -25,7 +26,12 @@ namespace ScoopZ
         public Vector2 Movement { get; private set; }
         public bool PickupPressed { get; private set; }
         public bool ShootPressed { get; private set; }
+        public bool DashPressed { get; private set; }
         public float RotationAxis { get; private set; }
+        public string PickupKeyName =>
+            keyBindings.pickup == Key.None
+                ? "E"
+                : keyBindings.pickup.ToString();
 
         public void Configure(KeyboardKeyBindings bindings)
         {
@@ -35,24 +41,79 @@ namespace ScoopZ
         public void ReadInput()
         {
             Keyboard keyboard = Keyboard.current;
-            if (keyboard == null)
+            Gamepad gamepad = Gamepad.current;
+            Joystick joystick = Joystick.current;
+
+            float horizontal = 0f;
+            float vertical = 0f;
+            float rotation = 0f;
+
+            if (keyboard != null)
             {
-                Movement = Vector2.zero;
+                horizontal = GetAxis(
+                    keyboard,
+                    keyBindings.left,
+                    keyBindings.right);
+                vertical = GetAxis(
+                    keyboard,
+                    keyBindings.backward,
+                    keyBindings.forward);
+                rotation = GetAxis(
+                    keyboard,
+                    keyBindings.rotateLeft,
+                    keyBindings.rotateRight);
+
+                PickupPressed =
+                    keyboard[keyBindings.pickup].wasPressedThisFrame;
+                ShootPressed =
+                    keyboard[keyBindings.shoot].wasPressedThisFrame;
+                DashPressed =
+                    keyBindings.dash != Key.None &&
+                    keyboard[keyBindings.dash].wasPressedThisFrame;
+            }
+            else
+            {
                 PickupPressed = false;
                 ShootPressed = false;
-                RotationAxis = 0f;
-                return;
+                DashPressed = false;
             }
 
-            float horizontal = GetAxis(keyboard, keyBindings.left, keyBindings.right);
-            float vertical = GetAxis(keyboard, keyBindings.backward, keyBindings.forward);
-            Movement = Vector2.ClampMagnitude(new Vector2(horizontal, vertical), 1f);
-            PickupPressed = keyboard[keyBindings.pickup].wasPressedThisFrame;
-            ShootPressed = keyboard[keyBindings.shoot].wasPressedThisFrame;
-            RotationAxis = GetAxis(
-                keyboard,
-                keyBindings.rotateLeft,
-                keyBindings.rotateRight);
+            if (gamepad != null)
+            {
+                Vector2 gamepadMovement =
+                    gamepad.leftStick.ReadValue();
+                horizontal += gamepadMovement.x;
+                vertical += gamepadMovement.y;
+                rotation += gamepad.rightStick.ReadValue().x;
+                PickupPressed |=
+                    gamepad.buttonSouth.wasPressedThisFrame;
+                ShootPressed |=
+                    gamepad.buttonEast.wasPressedThisFrame;
+                DashPressed |=
+                    gamepad.buttonWest.wasPressedThisFrame;
+            }
+
+            if (joystick != null)
+            {
+                Vector2 joystickMovement =
+                    joystick.stick.ReadValue();
+                horizontal += joystickMovement.x;
+                vertical += joystickMovement.y;
+                rotation += joystick.twist.ReadValue();
+                float hatVertical =
+                    joystick.hatswitch.y.ReadValue();
+                PickupPressed |=
+                    hatVertical > 0.5f;
+                ShootPressed |=
+                    hatVertical < -0.5f;
+                DashPressed |=
+                    joystick.trigger.wasPressedThisFrame;
+            }
+
+            Movement = Vector2.ClampMagnitude(
+                new Vector2(horizontal, vertical),
+                1f);
+            RotationAxis = Mathf.Clamp(rotation, -1f, 1f);
         }
 
         private static float GetAxis(Keyboard keyboard, Key negative, Key positive)

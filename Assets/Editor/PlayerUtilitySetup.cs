@@ -32,10 +32,13 @@ namespace ScoopZ.Editor
                     right = UnityEngine.InputSystem.Key.D,
                     pickup = UnityEngine.InputSystem.Key.E,
                     shoot = UnityEngine.InputSystem.Key.Space,
-                    rotateLeft = UnityEngine.InputSystem.Key.Z,
-                    rotateRight = UnityEngine.InputSystem.Key.C
+                    rotateLeft = UnityEngine.InputSystem.Key.Q,
+                    rotateRight = UnityEngine.InputSystem.Key.R,
+                    dash = UnityEngine.InputSystem.Key.LeftShift
                 },
-                new Rect(0.03f, 0.03f, 0.18f, 0.18f));
+                1,
+                new Rect(0.03f, 0.79f, 0.18f, 0.18f),
+                new Rect(0f, 0f, 0.5f, 1f));
 
             ConfigurePlayer(
                 "Player 2",
@@ -48,9 +51,12 @@ namespace ScoopZ.Editor
                     pickup = UnityEngine.InputSystem.Key.RightCtrl,
                     shoot = UnityEngine.InputSystem.Key.RightShift,
                     rotateLeft = UnityEngine.InputSystem.Key.Numpad4,
-                    rotateRight = UnityEngine.InputSystem.Key.Numpad6
+                    rotateRight = UnityEngine.InputSystem.Key.Numpad6,
+                    dash = UnityEngine.InputSystem.Key.Numpad0
                 },
-                new Rect(0.53f, 0.03f, 0.18f, 0.18f));
+                2,
+                new Rect(0.53f, 0.79f, 0.18f, 0.18f),
+                new Rect(0.5f, 0f, 0.5f, 1f));
 
             ConfigureTimer();
 
@@ -63,7 +69,9 @@ namespace ScoopZ.Editor
         private static void ConfigurePlayer(
             string playerName,
             PlayerInputHandler.KeyboardKeyBindings bindings,
-            Rect minimapRect)
+            int playerId,
+            Rect minimapRect,
+            Rect playerViewport)
         {
             GameObject player = GameObject.Find(playerName);
             if (player == null)
@@ -95,7 +103,7 @@ namespace ScoopZ.Editor
                     90f);
             }
 
-            string minimapName = $"{playerName} Minimap Camera";
+            string minimapName = $"{playerName} Minimap";
             GameObject minimapObject =
                 GameObject.Find(minimapName);
             if (minimapObject == null)
@@ -105,10 +113,9 @@ namespace ScoopZ.Editor
 
             Camera minimapCamera =
                 minimapObject.GetComponent<Camera>();
-            if (minimapCamera == null)
+            if (minimapCamera != null)
             {
-                minimapCamera =
-                    minimapObject.AddComponent<Camera>();
+                UnityEngine.Object.DestroyImmediate(minimapCamera);
             }
 
             MinimapController minimapController =
@@ -121,8 +128,26 @@ namespace ScoopZ.Editor
 
             minimapController.Configure(
                 player.transform,
-                minimapCamera,
-                minimapRect);
+                AssetDatabase.LoadAssetAtPath<Texture2D>(
+                    "Assets/ART/Textures/ArenaField.png"),
+                minimapRect,
+                GameObject.Find("Ingredient Spawner")
+                    ?.GetComponent<IngredientSpawner>());
+
+            PlayerHudController hudController =
+                player.GetComponent<PlayerHudController>();
+            if (hudController == null)
+            {
+                hudController =
+                    player.AddComponent<PlayerHudController>();
+            }
+
+            hudController.Configure(
+                player.GetComponent<PlayerInventory>(),
+                player.GetComponent<PlayerController>(),
+                player.GetComponent<PlayerPickupController>(),
+                playerId,
+                playerViewport);
         }
 
         private static void ConfigureTimer()

@@ -7,6 +7,7 @@ namespace ScoopZ
     {
         [SerializeField] private MatchTimer matchTimer;
         [SerializeField] private int fontSize = 32;
+        [SerializeField] private float topMargin = 20f;
 
         private GUIStyle timerStyle;
 
@@ -33,9 +34,11 @@ namespace ScoopZ
                 timerStyle.normal.textColor = Color.white;
             }
 
+            GUI.depth = -1000;
+
             Rect timerRect = new Rect(
                 Screen.width * 0.5f - 100f,
-                Screen.height * 0.5f - 25f,
+                topMargin,
                 200f,
                 50f);
             GUI.Label(
