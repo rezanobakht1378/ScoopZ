@@ -11,11 +11,13 @@ namespace ScoopZ
         [SerializeField] private string displayName;
         [SerializeField] private IngredientDefinition baseIngredient;
         [SerializeField] private IngredientDefinition topping;
+        [SerializeField] private Sprite icon;
 
         public string RecipeId => recipeId;
         public string DisplayName => displayName;
         public IngredientDefinition BaseIngredient => baseIngredient;
         public IngredientDefinition Topping => topping;
+        public Sprite Icon => icon;
 
         public void Configure(
             string id,

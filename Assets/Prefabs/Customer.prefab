@@ -32,7 +32,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 3881766743667205345}
+  - {fileID: 8093949835428483640}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!136 &7046634088767398381
@@ -57,7 +57,7 @@ CapsuleCollider:
   m_Radius: 0.5
   m_Height: 2
   m_Direction: 1
-  m_Center: {x: 0, y: 0, z: 0}
+  m_Center: {x: 0, y: 1, z: 0}
 --- !u!114 &3531065581829576609
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -73,8 +73,15 @@ MonoBehaviour:
   movementSpeed: 1.5
   arrivalDistance: 0.35
   minDestinationDistance: 2
-  arenaMin: {x: -9, y: -9}
-  arenaMax: {x: 9, y: 9}
+  arenaMin: {x: -18, y: -18}
+  arenaMax: {x: 18, y: 18}
+  baseMesh: {fileID: 8093949835428483640}
+  walkClip: {fileID: 7400000, guid: 242d2dfc39f77e44fb907aeda769179a, type: 2}
+  walkController: {fileID: 9100000, guid: c8a1e4b27d3f4c6a9e0b1d2f3a4c5e67, type: 2}
+  turnSpeed: 8
+  fieldMap: {fileID: 0}
+  fieldAreaScale: 0.8
+  arenaGround: {fileID: 0}
 --- !u!114 &545962304992792580
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -89,7 +96,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ScoopZ.OrderDisplay
   displayOffset: {x: 0, y: 2.2, z: 0}
   indicatorSize: 0.35
---- !u!1001 &4999225450144075940
+--- !u!1001 &66818677761156733
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -107,7 +114,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8123965163915932741, guid: 602b521cccd640c3870c75c254938a10, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8123965163915932741, guid: 602b521cccd640c3870c75c254938a10, type: 3}
       propertyPath: m_LocalPosition.z
@@ -146,8 +153,8 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 602b521cccd640c3870c75c254938a10, type: 3}
---- !u!4 &3881766743667205345 stripped
+--- !u!4 &8093949835428483640 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8123965163915932741, guid: 602b521cccd640c3870c75c254938a10, type: 3}
-  m_PrefabInstance: {fileID: 4999225450144075940}
+  m_PrefabInstance: {fileID: 66818677761156733}
   m_PrefabAsset: {fileID: 0}

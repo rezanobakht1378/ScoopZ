@@ -16,3 +16,4 @@ MonoBehaviour:
   displayName: Strawberry Ice Cream
   category: 0
   color: {r: 1, g: 0.35, b: 0.45, a: 1}
+  icon: {fileID: 2800000, guid: fcdf00c9e0526164fa4e57d9269e5f0f, type: 3}

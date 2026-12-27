@@ -21,6 +21,11 @@ namespace ScoopZ.Editor
         [MenuItem("ScoopZ/Setup Order System")]
         public static void Setup()
         {
+            if (GameObject.Find("GameController") != null)
+            {
+                return;
+            }
+
             RecipeBook recipeBook =
                 AssetDatabase.LoadAssetAtPath<RecipeBook>(
                     $"{DataFolder}/RecipeBook.asset");
@@ -63,10 +68,10 @@ namespace ScoopZ.Editor
 
             AddIngredient(
                 ingredients,
-                "Vanilla",
-                "Vanilla Ice Cream",
+                "Banana",
+                "Banana Ice Cream",
                 IngredientCategory.Base,
-                new Color(1f, 0.94f, 0.78f));
+                new Color(1f, 0.86f, 0.22f));
             AddIngredient(
                 ingredients,
                 "Chocolate",
@@ -81,20 +86,20 @@ namespace ScoopZ.Editor
                 new Color(1f, 0.35f, 0.45f));
             AddIngredient(
                 ingredients,
-                "ChocolateSauce",
-                "Chocolate Sauce",
+                "ChocolateBar",
+                "ChocolateBar",
                 IngredientCategory.Topping,
                 new Color(0.18f, 0.06f, 0.02f));
             AddIngredient(
                 ingredients,
-                "Nuts",
-                "Nuts",
+                "Cherry",
+                "Cherry",
                 IngredientCategory.Topping,
                 new Color(0.72f, 0.52f, 0.3f));
             AddIngredient(
                 ingredients,
-                "Sprinkles",
-                "Sprinkles",
+                "Sprinkels",
+                "Sprinkels",
                 IngredientCategory.Topping,
                 new Color(1f, 0.2f, 0.7f));
 
@@ -140,12 +145,12 @@ namespace ScoopZ.Editor
 
             List<IceCreamRecipe> recipes =
                 new List<IceCreamRecipe>();
-            string[] bases = { "Vanilla", "Chocolate", "Strawberry" };
+            string[] bases = { "Banana", "Chocolate", "Strawberry" };
             string[] toppings =
             {
-                "ChocolateSauce",
-                "Nuts",
-                "Sprinkles"
+                "ChocolateBar",
+                "Cherry",
+                "Sprinkels"
             };
 
             foreach (string baseId in bases)
@@ -153,7 +158,7 @@ namespace ScoopZ.Editor
                 foreach (string toppingId in toppings)
                 {
                     string recipeId =
-                        $"{baseId}_{toppingId}";
+                        BuildRecipeName(baseId, toppingId);
                     string recipePath =
                         $"{DataFolder}/{recipeId}.asset";
                     IceCreamRecipe recipe =
@@ -169,8 +174,7 @@ namespace ScoopZ.Editor
 
                     recipe.Configure(
                         recipeId,
-                        $"{ingredients[baseId].DisplayName} + " +
-                        $"{ingredients[toppingId].DisplayName}",
+                        recipeId,
                         ingredients[baseId],
                         ingredients[toppingId]);
                     EditorUtility.SetDirty(recipe);
@@ -181,6 +185,16 @@ namespace ScoopZ.Editor
             recipeBook.Configure(recipes);
             EditorUtility.SetDirty(recipeBook);
             return recipeBook;
+        }
+
+        private static string BuildRecipeName(
+            string baseId,
+            string toppingId)
+        {
+            string toppingName = toppingId == "Cherry"
+                ? (baseId == "Chocolate" ? "Cherry" : "Chery")
+                : toppingId;
+            return $"{baseId}-{toppingName}";
         }
 
         private static void EnsureFolder(string parent, string child)

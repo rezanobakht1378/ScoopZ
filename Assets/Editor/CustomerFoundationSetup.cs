@@ -24,6 +24,11 @@ namespace ScoopZ.Editor
         [MenuItem("ScoopZ/Setup Customer Foundation")]
         public static void Setup()
         {
+            if (GameObject.Find("GameController") != null)
+            {
+                return;
+            }
+
             CustomerController customerPrefab =
                 CreateCustomerPrefab();
             if (customerPrefab == null)
@@ -57,7 +62,8 @@ namespace ScoopZ.Editor
                 players,
                 4,
                 8f,
-                1.5f,
+                1.2f,
+                2f,
                 45f,
                 3f,
                 new Vector2(-9f, -9f),

@@ -17,11 +17,13 @@ namespace ScoopZ
         [SerializeField] private string displayName;
         [SerializeField] private IngredientCategory category;
         [SerializeField] private Color color = Color.white;
+        [SerializeField] private Texture2D icon;
 
         public string IngredientId => ingredientId;
         public string DisplayName => displayName;
         public IngredientCategory Category => category;
         public Color Color => color;
+        public Texture2D Icon => icon;
 
         public void Configure(
             string id,

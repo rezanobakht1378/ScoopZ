@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace ScoopZ
 {
@@ -8,17 +9,51 @@ namespace ScoopZ
         [SerializeField] private PlayerInventory inventory;
         [SerializeField] private PlayerController playerController;
         [SerializeField] private PlayerPickupController pickupController;
+        [SerializeField] private WeaponController weaponController;
         [SerializeField] private Camera playerCamera;
         [SerializeField] private int playerId = 1;
         [SerializeField] private float aimDistance = 12f;
-        [SerializeField] private Rect playerViewport =
-            new Rect(0f, 0f, 0.5f, 1f);
+        [SerializeField] private Text scoreText;
+        [SerializeField] private RawImage[] dashImages;
+        [SerializeField] private RawImage dirtyOverlay;
+        [SerializeField] private RawImage aimReticle;
+        [SerializeField] private Texture2D aimTexture;
+        [SerializeField] private Text pickupPrompt;
+        [SerializeField] private RawImage baseItemSwatch;
+        [SerializeField] private RawImage toppingItemSwatch;
+        [SerializeField] private Image fullIceCreamIcon;
+        [SerializeField] private RawImage fullIceCreamBackground;
+        [SerializeField] private SpriteSheetAnimator mixAnimator;
+        [SerializeField] private RawImage chargeIcon;
+        [SerializeField] private SpriteSheetAnimator chargeAnimator;
+        [SerializeField] private Image chargeSlider;
+        [SerializeField] private Texture2D emptyIceCreamBackground;
+        [SerializeField] private Texture2D readyIceCreamBackground;
+        [SerializeField] private Texture2D mixSheet;
+        [SerializeField] private Texture2D chargeSheetFull;
+        [SerializeField] private Texture2D chargeSheetEmpty;
+        [SerializeField] private float lowChargeThreshold = 0.4f;
+        [SerializeField] private float highChargeThreshold = 0.7f;
+        [SerializeField] private float sliderLerpSpeed = 8f;
+        [SerializeField] private float readyBackgroundSpinSpeed = 90f;
 
-        private GUIStyle titleStyle;
-        private GUIStyle itemStyle;
-        private GUIStyle scoreLabelStyle;
-        private GUIStyle scoreNumberStyle;
         private bool aimingAtCustomer;
+        private HudIconMotion baseMotion;
+        private HudIconMotion toppingMotion;
+        private HudIconMotion iceCreamMotion;
+        private float backgroundSpin;
+        private RectTransform chargeSliderRect;
+        private Vector2 chargeSliderRestPosition;
+        private bool chargeSliderRestCaptured;
+        private float displayedCharge01 = 1f;
+        private int lastDashCharges = -1;
+        private HudIconMotion[] dashMotions;
+        private static readonly Color ChargeGreen =
+            new Color(0.18f, 0.86f, 0.22f, 1f);
+        private static readonly Color ChargeYellow =
+            new Color(0.95f, 0.82f, 0.16f, 1f);
+        private static readonly Color ChargeRed =
+            new Color(0.9f, 0.16f, 0.12f, 1f);
 
         public void Configure(
             PlayerInventory playerInventory,
@@ -33,7 +68,24 @@ namespace ScoopZ
             pickupController = pickup;
             playerCamera = camera;
             playerId = id;
-            playerViewport = viewport;
+        }
+
+        public void BindHud(
+            Text score,
+            RawImage[] dashes,
+            RawImage overlay,
+            RawImage reticle,
+            Text prompt,
+            RawImage baseSwatch,
+            RawImage toppingSwatch)
+        {
+            scoreText = score;
+            dashImages = dashes;
+            dirtyOverlay = overlay;
+            aimReticle = reticle;
+            pickupPrompt = prompt;
+            baseItemSwatch = baseSwatch;
+            toppingItemSwatch = toppingSwatch;
         }
 
         private void Awake()
@@ -54,391 +106,436 @@ namespace ScoopZ
                     GetComponent<PlayerPickupController>();
             }
 
+            if (weaponController == null)
+            {
+                weaponController = GetComponent<WeaponController>();
+            }
+
             if (playerCamera == null)
             {
                 playerCamera = GetComponentInChildren<Camera>();
             }
+
+            BindGunHud();
         }
 
         private void Update()
         {
             aimingAtCustomer = false;
-            if (playerCamera == null)
+            if (playerCamera != null)
+            {
+                Ray aimRay =
+                    playerCamera.ViewportPointToRay(
+                        new Vector3(0.5f, 0.5f, 0f));
+                if (Physics.Raycast(
+                        aimRay,
+                        out RaycastHit hit,
+                        aimDistance))
+                {
+                    aimingAtCustomer =
+                        hit.collider.GetComponentInParent<CustomerController>() !=
+                        null;
+                }
+            }
+
+            RefreshHud();
+        }
+
+        private void BindGunHud()
+        {
+            CaptureChargeSliderRest();
+            baseMotion = GetMotion(baseItemSwatch);
+            toppingMotion = GetMotion(toppingItemSwatch);
+            iceCreamMotion = GetMotion(
+                fullIceCreamIcon == null
+                    ? null
+                    : fullIceCreamIcon.transform);
+            if (chargeAnimator != null)
+            {
+                chargeAnimator.Configure(chargeSheetFull, 4, 4);
+            }
+
+            if (mixAnimator != null)
+            {
+                mixAnimator.Configure(mixSheet, 5, 5);
+                mixAnimator.SetLoop(false);
+                mixAnimator.SetDriveFromProgress(true);
+                mixAnimator.enabled = false;
+            }
+        }
+
+        private void RefreshHud()
+        {
+            if (scoreText != null)
+            {
+                scoreText.text = ScoreManager.GetScore(playerId).ToString();
+            }
+
+            RefreshDash();
+            RefreshGunHud();
+            RefreshReticle();
+
+            if (dirtyOverlay != null)
+            {
+                dirtyOverlay.enabled =
+                    playerController != null &&
+                    playerController.IsHitDebuffed;
+            }
+        }
+
+        private void RefreshDash()
+        {
+            if (dashImages == null || playerController == null)
             {
                 return;
             }
 
-            Ray aimRay =
-                playerCamera.ViewportPointToRay(
-                    new Vector3(0.5f, 0.5f, 0f));
-            if (Physics.Raycast(
-                    aimRay,
-                    out RaycastHit hit,
-                    aimDistance))
+            int charges = Mathf.Clamp(
+                playerController.DashCharges,
+                0,
+                dashImages.Length);
+            EnsureDashMotions();
+            for (int i = 0; i < dashImages.Length; i++)
             {
-                aimingAtCustomer =
-                    hit.collider.GetComponentInParent<CustomerController>() !=
-                    null;
+                if (dashImages[i] == null)
+                {
+                    continue;
+                }
+
+                bool available = i < charges;
+                bool wasAvailable =
+                    lastDashCharges >= 0 && i < lastDashCharges;
+                dashImages[i].gameObject.SetActive(available);
+                Color color = dashImages[i].color;
+                color.a = 1f;
+                dashImages[i].color = color;
+                if (available &&
+                    lastDashCharges >= 0 &&
+                    !wasAvailable &&
+                    dashMotions != null &&
+                    dashMotions[i] != null)
+                {
+                    dashMotions[i].PlayPop();
+                }
             }
+
+            lastDashCharges = charges;
         }
 
-        private void OnGUI()
+        private void EnsureDashMotions()
         {
-            if (inventory == null)
+            if (dashImages == null)
             {
                 return;
             }
 
-            EnsureStyles();
-            titleStyle.alignment =
-                playerId == 1
-                    ? TextAnchor.UpperLeft
-                    : TextAnchor.UpperRight;
-
-            GUI.depth = 50;
-            DrawScore();
-            DrawAimReticle();
-            DrawDirtyVision();
-
-            float panelWidth = 220f;
-            float panelHeight = 94f;
-            float panelX =
-                playerId == 1
-                    ? playerViewport.xMin * Screen.width + 20f
-                    : playerViewport.xMax * Screen.width -
-                      panelWidth - 20f;
-            Rect panelRect = new Rect(
-                panelX,
-                Screen.height - panelHeight - 20f,
-                panelWidth,
-                panelHeight);
-
-            GUI.Box(panelRect, GUIContent.none);
-            GUI.Label(
-                new Rect(
-                    panelRect.x + 12f,
-                    panelRect.y + 8f,
-                    panelRect.width - 24f,
-                    24f),
-                $"P{playerId} ITEMS",
-                titleStyle);
-
-            if (playerId == 1)
-            {
-                DrawItem(
-                    panelRect.x + 12f,
-                    panelRect.y + 36f,
-                    "BASE",
-                    inventory.BaseIngredient);
-                DrawItem(
-                    panelRect.x + 112f,
-                    panelRect.y + 36f,
-                    "TOPPING",
-                    inventory.Topping);
-            }
-            else
-            {
-                DrawItem(
-                    panelRect.x + 12f,
-                    panelRect.y + 36f,
-                    "TOPPING",
-                    inventory.Topping);
-                DrawItem(
-                    panelRect.x + 112f,
-                    panelRect.y + 36f,
-                    "BASE",
-                    inventory.BaseIngredient);
-            }
-
-            if (pickupController != null &&
-                pickupController.CanCollect)
-            {
-                GUI.Label(
-                    new Rect(
-                        panelRect.x + 12f,
-                        panelRect.y - 34f,
-                        panelRect.width - 24f,
-                        28f),
-                    $"Press {pickupController.PickupKeyName} to collect",
-                    titleStyle);
-            }
-        }
-
-        private void DrawScore()
-        {
-            float badgeWidth = 150f;
-            float badgeHeight = 72f;
-            float x =
-                playerId == 1
-                    ? playerViewport.xMin * Screen.width + 20f
-                    : playerViewport.xMax * Screen.width -
-                      badgeWidth - 20f;
-            float y = 20f;
-            Rect badgeRect =
-                new Rect(x, y, badgeWidth, badgeHeight);
-
-            Color previousColor = GUI.color;
-            GUI.color =
-                playerId == 1
-                    ? new Color(0.08f, 0.32f, 0.72f, 1f)
-                    : new Color(0.82f, 0.12f, 0.48f, 1f);
-            GUI.DrawTexture(
-                badgeRect,
-                Texture2D.whiteTexture);
-            GUI.color = previousColor;
-
-            if (playerId == 1)
-            {
-                GUI.Label(
-                    new Rect(
-                        badgeRect.x + 10f,
-                        badgeRect.y + 8f,
-                        34f,
-                        40f),
-                    "\u265B",
-                    scoreLabelStyle);
-                GUI.Label(
-                    new Rect(
-                        badgeRect.x + 48f,
-                        badgeRect.y + 5f,
-                        40f,
-                        46f),
-                    ScoreManager.GetScore(playerId).ToString(),
-                    scoreNumberStyle);
-                GUI.Label(
-                    new Rect(
-                        badgeRect.x + 92f,
-                        badgeRect.y + 10f,
-                        48f,
-                        36f),
-                    $"P{playerId}",
-                    scoreLabelStyle);
-            }
-            else
-            {
-                GUI.Label(
-                    new Rect(
-                        badgeRect.x + 92f,
-                        badgeRect.y + 8f,
-                        34f,
-                        40f),
-                    "\u265B",
-                    scoreLabelStyle);
-                GUI.Label(
-                    new Rect(
-                        badgeRect.x + 48f,
-                        badgeRect.y + 5f,
-                        40f,
-                        46f),
-                    ScoreManager.GetScore(playerId).ToString(),
-                    scoreNumberStyle);
-                GUI.Label(
-                    new Rect(
-                        badgeRect.x + 10f,
-                        badgeRect.y + 10f,
-                        48f,
-                        36f),
-                    $"P{playerId}",
-                    scoreLabelStyle);
-            }
-
-            if (playerController != null)
-            {
-                DrawDashCharge(
-                    badgeRect.x + 10f,
-                    badgeRect.y + 58f,
-                    badgeRect.width - 20f,
-                    playerController.DashCharge01);
-            }
-        }
-
-        private void DrawDirtyVision()
-        {
-            if (playerController == null ||
-                !playerController.IsHitDebuffed)
+            if (dashMotions != null &&
+                dashMotions.Length == dashImages.Length)
             {
                 return;
             }
 
-            Rect viewportRect = new Rect(
-                playerViewport.xMin * Screen.width,
-                (1f - playerViewport.yMax) * Screen.height,
-                playerViewport.width * Screen.width,
-                playerViewport.height * Screen.height);
-            Color previousColor = GUI.color;
-            GUI.color = new Color(0.25f, 0.18f, 0.12f, 0.42f);
-            GUI.DrawTexture(
-                viewportRect,
-                Texture2D.whiteTexture);
-            GUI.color = previousColor;
+            dashMotions = new HudIconMotion[dashImages.Length];
+            for (int i = 0; i < dashImages.Length; i++)
+            {
+                if (dashImages[i] == null)
+                {
+                    continue;
+                }
+
+                HudIconMotion motion =
+                    dashImages[i].GetComponent<HudIconMotion>();
+                if (motion == null)
+                {
+                    motion =
+                        dashImages[i].gameObject.AddComponent<HudIconMotion>();
+                }
+
+                dashMotions[i] = motion;
+            }
         }
 
-        private void DrawAimReticle()
+        private void RefreshGunHud()
         {
-            float centerX =
-                (playerViewport.xMin +
-                 playerViewport.width * 0.5f) *
-                Screen.width;
-            float centerY =
-                (1f - playerViewport.yMin -
-                 playerViewport.height * 0.5f) *
-                Screen.height;
-            float size = 18f;
-            float thickness = 2f;
-            float gap = 5f;
-            Color previousColor = GUI.color;
-            GUI.color = aimingAtCustomer
-                ? new Color(0.2f, 1f, 0.35f, 1f)
-                : Color.white;
+            bool mixing =
+                weaponController != null &&
+                weaponController.IsMixing;
+            bool revealReady = ShouldRevealReadyIceCream();
+            IngredientDefinition baseIngredient =
+                inventory == null || mixing
+                    ? null
+                    : inventory.BaseIngredient;
+            IngredientDefinition topping =
+                inventory == null || mixing
+                    ? null
+                    : inventory.Topping;
 
-            GUI.DrawTexture(
-                new Rect(
-                    centerX - size,
-                    centerY - thickness * 0.5f,
-                    size - gap,
-                    thickness),
-                Texture2D.whiteTexture);
-            GUI.DrawTexture(
-                new Rect(
-                    centerX + gap,
-                    centerY - thickness * 0.5f,
-                    size - gap,
-                    thickness),
-                Texture2D.whiteTexture);
-            GUI.DrawTexture(
-                new Rect(
-                    centerX - thickness * 0.5f,
-                    centerY - size,
-                    thickness,
-                    size - gap),
-                Texture2D.whiteTexture);
-            GUI.DrawTexture(
-                new Rect(
-                    centerX - thickness * 0.5f,
-                    centerY + gap,
-                    thickness,
-                    size - gap),
-                Texture2D.whiteTexture);
-            GUI.DrawTexture(
-                new Rect(
-                    centerX - 2f,
-                    centerY - 2f,
-                    4f,
-                    4f),
-                Texture2D.whiteTexture);
-
-            GUI.color = previousColor;
+            ApplyIngredientIcon(baseItemSwatch, baseMotion, baseIngredient);
+            ApplyIngredientIcon(toppingItemSwatch, toppingMotion, topping);
+            ApplyIceCreamIcon(revealReady);
+            ApplyIceCreamBackground(mixing, revealReady);
+            ApplyChargeIcon();
+            RefreshPickupPrompt();
         }
 
-        private void DrawItem(
-            float x,
-            float y,
-            string label,
+        private bool ShouldRevealReadyIceCream()
+        {
+            if (weaponController == null)
+            {
+                return false;
+            }
+
+            if (weaponController.IsReady)
+            {
+                return true;
+            }
+
+            if (!weaponController.IsMixing || mixAnimator == null)
+            {
+                return false;
+            }
+
+            int lastFrame = mixAnimator.FrameCount - 1;
+            float lastFrameProgress =
+                mixAnimator.FrameCount <= 1
+                    ? 1f
+                    : lastFrame / (float)mixAnimator.FrameCount;
+            return weaponController.MixProgress01 >= lastFrameProgress;
+        }
+
+        private void ApplyIngredientIcon(
+            RawImage swatch,
+            HudIconMotion motion,
             IngredientDefinition ingredient)
         {
-            Color previousColor = GUI.color;
-            GUI.color =
-                ingredient == null
-                    ? new Color(0.35f, 0.35f, 0.35f, 1f)
-                    : ingredient.Color;
-            GUI.DrawTexture(
-                new Rect(x, y, 18f, 18f),
-                Texture2D.whiteTexture);
-            GUI.color = previousColor;
+            if (swatch == null)
+            {
+                return;
+            }
 
-            GUI.Label(
-                new Rect(x + 24f, y - 2f, 76f, 22f),
-                ingredient == null
-                    ? label
-                    : ingredient.DisplayName,
-                itemStyle);
+            bool hasItem = ingredient != null && ingredient.Icon != null;
+            swatch.enabled = hasItem;
+            if (hasItem)
+            {
+                swatch.texture = ingredient.Icon;
+                swatch.color = Color.white;
+            }
+
+            if (motion != null)
+            {
+                motion.SetPlaying(hasItem);
+            }
         }
 
-        private void DrawDashCharge(
-            float x,
-            float y,
-            float width,
-            float charge)
+        private void ApplyIceCreamIcon(bool revealReady)
         {
-            Color previousColor = GUI.color;
-            float segmentGap = 4f;
-            float segmentWidth =
-                (width - segmentGap * 2f) / 3f;
-            for (int i = 0; i < 3; i++)
+            if (fullIceCreamIcon == null)
             {
-                float segmentCharge =
-                    Mathf.Clamp01(charge * 3f - i);
-                Rect segmentRect =
-                    new Rect(
-                        x + i * (segmentWidth + segmentGap),
-                        y,
-                        segmentWidth,
-                        6f);
-                GUI.color =
-                    new Color(0.25f, 0.25f, 0.32f, 1f);
-                GUI.DrawTexture(
-                    segmentRect,
-                    Texture2D.whiteTexture);
-                GUI.color =
-                    segmentCharge > 0f
-                        ? new Color(0.2f, 0.85f, 1f, 1f)
-                        : new Color(0.25f, 0.25f, 0.32f, 1f);
-                GUI.DrawTexture(
-                    new Rect(
-                        segmentRect.x,
-                        segmentRect.y,
-                        segmentRect.width * segmentCharge,
-                        segmentRect.height),
-                    Texture2D.whiteTexture);
+                return;
             }
-            GUI.color = previousColor;
+
+            IceCreamRecipe recipe =
+                weaponController == null
+                    ? null
+                    : weaponController.DisplayRecipe;
+            Sprite icon =
+                revealReady && recipe != null
+                    ? recipe.Icon
+                    : null;
+            fullIceCreamIcon.enabled = icon != null;
+            fullIceCreamIcon.sprite = icon;
+            fullIceCreamIcon.preserveAspect = true;
+            if (iceCreamMotion != null)
+            {
+                iceCreamMotion.SetPlaying(icon != null);
+            }
         }
 
-        private void EnsureStyles()
+        private void ApplyIceCreamBackground(bool mixing, bool revealReady)
         {
-            if (titleStyle == null)
+            if (fullIceCreamBackground == null)
             {
-                titleStyle = new GUIStyle(GUI.skin.label)
-                {
-                    fontSize = 16,
-                    fontStyle = FontStyle.Bold,
-                    alignment = TextAnchor.UpperLeft
-                };
-                titleStyle.normal.textColor = Color.white;
+                return;
             }
 
-            if (itemStyle == null)
+            bool playMix = mixing && !revealReady && mixAnimator != null;
+            if (mixAnimator != null)
             {
-                itemStyle = new GUIStyle(GUI.skin.label)
-                {
-                    fontSize = 11,
-                    alignment = TextAnchor.UpperLeft,
-                    clipping = TextClipping.Clip
-                };
-                itemStyle.normal.textColor = Color.white;
+                mixAnimator.enabled = playMix;
             }
 
-            if (scoreLabelStyle == null)
+            if (playMix)
             {
-                scoreLabelStyle = new GUIStyle(GUI.skin.label)
-                {
-                    fontSize = 20,
-                    fontStyle = FontStyle.Bold,
-                    alignment = TextAnchor.MiddleCenter
-                };
-                scoreLabelStyle.normal.textColor = Color.white;
+                mixAnimator.SetDriveFromProgress(true);
+                mixAnimator.SetSpriteSheet(mixSheet);
+                mixAnimator.SetProgress(weaponController.MixProgress01);
+                backgroundSpin = 0f;
+                fullIceCreamBackground.rectTransform.localRotation =
+                    Quaternion.identity;
+                return;
             }
 
-            if (scoreNumberStyle == null)
+            Texture2D background = revealReady
+                ? readyIceCreamBackground
+                : emptyIceCreamBackground;
+            if (background != null)
             {
-                scoreNumberStyle = new GUIStyle(GUI.skin.label)
-                {
-                    fontSize = 30,
-                    fontStyle = FontStyle.Bold,
-                    alignment = TextAnchor.MiddleCenter
-                };
-                scoreNumberStyle.normal.textColor = Color.white;
+                fullIceCreamBackground.texture = background;
             }
+
+            fullIceCreamBackground.uvRect = new Rect(0f, 0f, 1f, 1f);
+
+            RectTransform rect =
+                fullIceCreamBackground.rectTransform;
+            if (revealReady)
+            {
+                backgroundSpin +=
+                    readyBackgroundSpinSpeed * Time.deltaTime;
+                rect.localRotation =
+                    Quaternion.Euler(0f, 0f, backgroundSpin);
+            }
+            else
+            {
+                backgroundSpin = 0f;
+                rect.localRotation = Quaternion.identity;
+            }
+        }
+
+        private void ApplyChargeIcon()
+        {
+            if (weaponController == null)
+            {
+                return;
+            }
+
+            displayedCharge01 = Mathf.Lerp(
+                displayedCharge01,
+                weaponController.GunCharge01,
+                1f - Mathf.Exp(-sliderLerpSpeed * Time.deltaTime));
+
+            if (chargeAnimator != null)
+            {
+                bool lowCharge =
+                    weaponController.GunCharge01 < lowChargeThreshold;
+                Texture2D sheet = lowCharge
+                    ? chargeSheetEmpty
+                    : chargeSheetFull;
+                chargeAnimator.SetSpriteSheet(sheet);
+            }
+
+            ApplyChargeSlider();
+        }
+
+        private void CaptureChargeSliderRest()
+        {
+            if (chargeSlider == null)
+            {
+                return;
+            }
+
+            chargeSliderRect = chargeSlider.rectTransform;
+            chargeSliderRestPosition = chargeSliderRect.anchoredPosition;
+            chargeSliderRestCaptured = true;
+            chargeSlider.type = Image.Type.Filled;
+            chargeSlider.fillMethod = Image.FillMethod.Horizontal;
+            chargeSlider.fillOrigin = (int)Image.OriginHorizontal.Right;
+        }
+
+        private void ApplyChargeSlider()
+        {
+            if (chargeSlider == null)
+            {
+                return;
+            }
+
+            if (!chargeSliderRestCaptured)
+            {
+                CaptureChargeSliderRest();
+            }
+
+            chargeSlider.fillAmount = displayedCharge01;
+            chargeSlider.color = EvaluateChargeColor(displayedCharge01);
+
+            if (chargeSliderRect == null)
+            {
+                return;
+            }
+
+            float width = chargeSliderRect.rect.width;
+            float leftShift = width * (1f - displayedCharge01);
+            chargeSliderRect.anchoredPosition = new Vector2(
+                chargeSliderRestPosition.x - leftShift,
+                chargeSliderRestPosition.y);
+        }
+
+        private Color EvaluateChargeColor(float charge01)
+        {
+            if (charge01 >= highChargeThreshold)
+            {
+                return ChargeGreen;
+            }
+
+            if (charge01 >= lowChargeThreshold)
+            {
+                float t =
+                    (charge01 - lowChargeThreshold) /
+                    Mathf.Max(0.0001f, highChargeThreshold - lowChargeThreshold);
+                return Color.Lerp(ChargeYellow, ChargeGreen, t);
+            }
+
+            float redT =
+                charge01 / Mathf.Max(0.0001f, lowChargeThreshold);
+            return Color.Lerp(ChargeRed, ChargeYellow, redT);
+        }
+
+        private void RefreshPickupPrompt()
+        {
+            if (pickupPrompt == null)
+            {
+                return;
+            }
+
+            bool canCollect =
+                pickupController != null &&
+                pickupController.CanCollect;
+            pickupPrompt.enabled = canCollect;
+            if (canCollect)
+            {
+                pickupPrompt.text =
+                    $"Press {pickupController.PickupKeyName} to collect";
+            }
+        }
+
+        private void RefreshReticle()
+        {
+            if (aimReticle == null)
+            {
+                return;
+            }
+
+            if (aimTexture != null)
+            {
+                aimReticle.texture = aimTexture;
+            }
+
+            aimReticle.enabled = true;
+            aimReticle.color = aimingAtCustomer
+                ? new Color(0.2f, 1f, 0.35f, 1f)
+                : Color.white;
+        }
+
+        private static HudIconMotion GetMotion(Component target)
+        {
+            return target == null
+                ? null
+                : GetMotion(target.transform);
+        }
+
+        private static HudIconMotion GetMotion(Transform target)
+        {
+            return target == null
+                ? null
+                : target.GetComponent<HudIconMotion>();
         }
     }
 }

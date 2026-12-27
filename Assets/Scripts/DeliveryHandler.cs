@@ -110,11 +110,9 @@ namespace ScoopZ
 
         private static PlayerController GetPlayer(int playerId)
         {
-            GameObject player =
-                GameObject.Find($"Player {playerId}");
-            return player == null
+            return GameController.Instance == null
                 ? null
-                : player.GetComponent<PlayerController>();
+                : GameController.Instance.GetPlayer(playerId);
         }
     }
 }

@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace ScoopZ
 {
@@ -6,100 +7,121 @@ namespace ScoopZ
     public sealed class MinimapController : MonoBehaviour
     {
         [SerializeField] private Transform target;
-        [SerializeField] private Rect minimapRect;
-        [SerializeField] private Texture2D minimapImage;
+        [SerializeField] private RectTransform mapArea;
+        [SerializeField] private RectTransform northPole;
+        [SerializeField] private RawImage[] markers;
+        [SerializeField] private MinimapFieldMap fieldMap;
         [SerializeField] private IngredientSpawner ingredientSpawner;
-        [SerializeField] private Vector2 arenaMin = new Vector2(-10f, -10f);
-        [SerializeField] private Vector2 arenaMax = new Vector2(10f, 10f);
-
-        private Texture2D hexagonMask;
-        private Texture2D hexagonBorder;
-        private Material hexagonMaterial;
+        [SerializeField] private CustomerSpawner customerSpawner;
+        [SerializeField] private RawImage groundImage;
+        [SerializeField] private Texture2D markerTexture;
+        [SerializeField] private float markerSize = 14f;
+        [SerializeField] private float ingredientIconSize = 20f;
+        [SerializeField] private float customerIconSize = 24f;
+        [SerializeField] private int playerId = 1;
 
         public void Configure(
             Transform playerTarget,
-            Texture2D image,
-            Rect viewport,
-            IngredientSpawner spawner)
+            RectTransform area,
+            RectTransform pole,
+            RawImage[] markerImages,
+            MinimapFieldMap map,
+            IngredientSpawner ingredients,
+            CustomerSpawner customers,
+            int id)
         {
             target = playerTarget;
-            minimapImage = image;
-            minimapRect = viewport;
-            ingredientSpawner = spawner;
-            EnsureResources();
+            mapArea = area;
+            northPole = pole;
+            markers = markerImages;
+            fieldMap = map;
+            ingredientSpawner = ingredients;
+            customerSpawner = customers;
+            playerId = id;
         }
 
         private void Awake()
         {
-            EnsureResources();
+            EnsureGroundImage();
+            EnsureMarkerTexture();
         }
 
-        private void OnGUI()
+        private void EnsureMarkerTexture()
         {
-            if (minimapImage == null ||
-                hexagonMaterial == null ||
-                hexagonBorder == null)
+            if (markerTexture != null || markers == null)
             {
                 return;
             }
 
-            float rectWidth =
-                minimapRect.width * Screen.width;
-            float rectHeight =
-                minimapRect.height * Screen.height;
-            float side = Mathf.Min(rectWidth, rectHeight);
-            float rectX =
-                minimapRect.xMin * Screen.width +
-                (rectWidth - side) * 0.5f;
-            float rectY =
-                (1f - minimapRect.yMax) * Screen.height +
-                (rectHeight - side) * 0.5f;
-            Rect screenRect = new Rect(
-                rectX,
-                rectY,
-                side,
-                side);
+            for (int i = 0; i < markers.Length; i++)
+            {
+                if (markers[i] != null &&
+                    markers[i].texture is Texture2D texture)
+                {
+                    markerTexture = texture;
+                    return;
+                }
+            }
+        }
 
-            GUI.depth = 50;
-            Graphics.DrawTexture(
-                screenRect,
-                minimapImage,
-                hexagonMaterial);
-            GUI.DrawTexture(
-                screenRect,
-                hexagonBorder,
-                ScaleMode.StretchToFill,
-                true);
+        private void EnsureGroundImage()
+        {
+            if (groundImage == null)
+            {
+                return;
+            }
 
+            groundImage.transform.SetAsFirstSibling();
+            groundImage.enabled = true;
+            groundImage.color = Color.white;
+            if (groundImage.texture == null)
+            {
+                groundImage.texture = Texture2D.whiteTexture;
+                groundImage.color = new Color(0.93f, 0.89f, 0.76f, 1f);
+            }
+        }
+
+        private void LateUpdate()
+        {
+            RotateMinimap();
+            UpdateMarkers();
+            KeepMarkersUpright();
+            UpdateNorthPole();
+        }
+
+        private void UpdateMarkers()
+        {
+            if (markers == null || mapArea == null)
+            {
+                return;
+            }
+
+            int markerIndex = 0;
             if (target != null)
             {
-                float normalizedX =
-                    Mathf.InverseLerp(
-                        arenaMin.x,
-                        arenaMax.x,
-                        target.position.x);
-                float normalizedY =
-                    Mathf.InverseLerp(
-                        arenaMin.y,
-                        arenaMax.y,
-                        target.position.z);
-                float markerSize =
-                    Mathf.Min(screenRect.width, screenRect.height) * 0.07f;
-                Rect markerRect = new Rect(
-                    screenRect.x +
-                    normalizedX * screenRect.width -
-                    markerSize * 0.5f,
-                    screenRect.y +
-                    (1f - normalizedY) * screenRect.height -
-                    markerSize * 0.5f,
+                markerIndex = PlaceMarker(
+                    markerIndex,
+                    target.position,
+                    playerId == 1
+                        ? new Color(0.55f, 0.28f, 0.95f, 1f)
+                        : new Color(1f, 0.62f, 0.18f, 1f),
+                    markerTexture,
                     markerSize,
-                    markerSize);
-                Color previousColor = GUI.color;
-                GUI.color = Color.yellow;
-                GUI.DrawTexture(
-                    markerRect,
-                    Texture2D.whiteTexture);
-                GUI.color = previousColor;
+                    null);
+            }
+
+            Transform otherPlayer = GetOtherPlayer();
+            if (otherPlayer != null)
+            {
+                markerIndex = PlaceMarker(
+                    markerIndex,
+                    otherPlayer.position,
+                    playerId == 1
+                        ? new Color(1f, 0.62f, 0.18f, 1f)
+                        : new Color(0.55f, 0.28f, 0.95f, 1f),
+                    markerTexture,
+                    markerSize,
+                    null);
             }
 
             if (ingredientSpawner != null)
@@ -112,157 +134,201 @@ namespace ScoopZ
                         continue;
                     }
 
-                    DrawIngredientMarker(
-                        screenRect,
-                        ingredient);
+                    IngredientIdentity identity =
+                        ingredient.GetComponent<IngredientIdentity>();
+                    Texture2D icon =
+                        identity != null &&
+                        identity.Definition != null
+                            ? identity.Definition.Icon
+                            : null;
+                    markerIndex = PlaceMarker(
+                        markerIndex,
+                        ingredient.transform.position,
+                        Color.white,
+                        icon != null ? icon : markerTexture,
+                        ingredientIconSize,
+                        null);
+                }
+            }
+
+            if (customerSpawner != null)
+            {
+                foreach (CustomerController customer in
+                    customerSpawner.ActiveCustomers)
+                {
+                    if (customer == null)
+                    {
+                        continue;
+                    }
+
+                    bool showOrderIcon =
+                        customer.CurrentOrder.IsValid &&
+                        (customer.CurrentState ==
+                            CustomerController.State.OrderAssigned ||
+                         customer.CurrentState ==
+                            CustomerController.State.WaitingForOrder ||
+                         customer.CurrentState ==
+                            CustomerController.State.RespondingToOtherPlayer ||
+                         customer.CurrentState ==
+                            CustomerController.State.EnteringArena);
+                    Sprite orderIcon = showOrderIcon
+                        ? customer.CurrentOrder.Recipe.Icon
+                        : null;
+                    markerIndex = PlaceMarker(
+                        markerIndex,
+                        customer.Position,
+                        Color.white,
+                        orderIcon != null
+                            ? orderIcon.texture
+                            : markerTexture,
+                        customerIconSize,
+                        orderIcon);
+                }
+            }
+
+            for (int i = markerIndex; i < markers.Length; i++)
+            {
+                if (markers[i] != null)
+                {
+                    markers[i].enabled = false;
                 }
             }
         }
 
-        private void DrawIngredientMarker(
-            Rect screenRect,
-            IngredientPickup ingredient)
+        private int PlaceMarker(
+            int markerIndex,
+            Vector3 worldPosition,
+            Color color,
+            Texture texture,
+            float size,
+            Sprite sprite)
         {
-            float normalizedX =
-                Mathf.InverseLerp(
-                    arenaMin.x,
-                    arenaMax.x,
-                    ingredient.transform.position.x);
-            float normalizedY =
-                Mathf.InverseLerp(
-                    arenaMin.y,
-                    arenaMax.y,
-                    ingredient.transform.position.z);
-            float markerSize =
-                Mathf.Min(screenRect.width, screenRect.height) * 0.045f;
-            Rect markerRect = new Rect(
-                screenRect.x +
-                normalizedX * screenRect.width -
-                markerSize * 0.5f,
-                screenRect.y +
-                (1f - normalizedY) * screenRect.height -
-                markerSize * 0.5f,
-                markerSize,
-                markerSize);
+            if (markerIndex >= markers.Length ||
+                markers[markerIndex] == null)
+            {
+                return markerIndex + 1;
+            }
 
-            IngredientIdentity identity =
-                ingredient.GetComponent<IngredientIdentity>();
-            Color previousColor = GUI.color;
-            GUI.color =
-                identity != null &&
-                identity.Definition != null
-                    ? identity.Definition.Color
-                    : Color.white;
-            GUI.DrawTexture(
-                markerRect,
-                Texture2D.whiteTexture);
-            GUI.color = previousColor;
+            RawImage marker = markers[markerIndex];
+            RectTransform markerRect = marker.rectTransform;
+            markerRect.sizeDelta = new Vector2(size, size);
+            ApplyMarkerVisual(marker, texture, sprite);
+            Vector2 normalized =
+                fieldMap != null
+                    ? fieldMap.WorldToNormalized(worldPosition)
+                    : Vector2.zero;
+            float radius =
+                Mathf.Min(mapArea.rect.width, mapArea.rect.height) * 0.5f;
+            float markerRadius = size * 0.5f;
+            Vector2 offset = normalized * Mathf.Max(0f, radius - markerRadius);
+            if (offset.sqrMagnitude >
+                (radius - markerRadius) * (radius - markerRadius))
+            {
+                offset = offset.normalized *
+                    Mathf.Max(0f, radius - markerRadius);
+            }
+
+            markerRect.anchoredPosition = offset;
+            marker.color = color;
+            marker.enabled = true;
+            return markerIndex + 1;
         }
 
-        private void OnDestroy()
+        private void RotateMinimap()
         {
-            if (hexagonMaterial != null)
+            if (target == null)
             {
-                Destroy(hexagonMaterial);
+                return;
             }
 
-            if (hexagonMask != null)
+            float yaw = target.eulerAngles.y;
+            Vector3 rotation = new Vector3(0f, 0f, -yaw);
+            if (mapArea != null)
             {
-                Destroy(hexagonMask);
+                mapArea.localEulerAngles = rotation;
             }
 
-            if (hexagonBorder != null)
+            if (groundImage != null)
             {
-                Destroy(hexagonBorder);
-            }
-        }
-
-        private void EnsureResources()
-        {
-            if (hexagonMask == null)
-            {
-                hexagonMask = CreateHexagonTexture(128, false);
-            }
-
-            if (hexagonBorder == null)
-            {
-                hexagonBorder = CreateHexagonTexture(128, true);
-            }
-
-            if (hexagonMaterial == null)
-            {
-                Shader shader =
-                    Shader.Find("ScoopZ/HexagonMask");
-                if (shader == null)
-                {
-                    Debug.LogError(
-                        "MinimapController could not find the HexagonMask shader.",
-                        this);
-                    return;
-                }
-
-                hexagonMaterial = new Material(shader)
-                {
-                    name = $"{name} Hexagon Material"
-                };
-                hexagonMaterial.SetTexture("_MaskTex", hexagonMask);
+                groundImage.rectTransform.localEulerAngles = rotation;
             }
         }
 
-        private static Texture2D CreateHexagonTexture(
-            int size,
-            bool borderOnly)
+        private void KeepMarkersUpright()
         {
-            Texture2D texture = new Texture2D(
-                size,
-                size,
-                TextureFormat.ARGB32,
-                false)
+            if (markers == null || target == null)
             {
-                filterMode = FilterMode.Bilinear,
-                wrapMode = TextureWrapMode.Clamp
-            };
+                return;
+            }
 
-            float innerRadius = borderOnly ? 0.86f : 0f;
-            for (int y = 0; y < size; y++)
+            Vector3 upright = new Vector3(0f, 0f, target.eulerAngles.y);
+            for (int i = 0; i < markers.Length; i++)
             {
-                for (int x = 0; x < size; x++)
+                if (markers[i] != null)
                 {
-                    float normalizedX =
-                        (x + 0.5f) / size * 2f - 1f;
-                    float normalizedY =
-                        (y + 0.5f) / size * 2f - 1f;
-                    bool insideOuter =
-                        IsInsideHexagon(normalizedX, normalizedY, 1f);
-                    bool insideInner =
-                        innerRadius > 0f &&
-                        IsInsideHexagon(
-                            normalizedX,
-                            normalizedY,
-                            innerRadius);
-                    bool visible =
-                        insideOuter &&
-                        (!borderOnly || !insideInner);
-                    texture.SetPixel(
-                        x,
-                        y,
-                        visible ? Color.white : Color.clear);
+                    markers[i].rectTransform.localEulerAngles = upright;
                 }
             }
-
-            texture.Apply();
-            return texture;
         }
 
-        private static bool IsInsideHexagon(
-            float x,
-            float y,
-            float radius)
+        private void UpdateNorthPole()
         {
-            float qx = Mathf.Abs(x) / radius;
-            float qy = Mathf.Abs(y) / radius;
-            return qy <= 0.8660254f &&
-                   qx + qy * 0.5773503f <= 1f;
+            if (northPole == null || mapArea == null || target == null)
+            {
+                return;
+            }
+
+            if (northPole.parent != mapArea)
+            {
+                northPole.SetParent(mapArea, false);
+            }
+
+            float radius =
+                Mathf.Min(mapArea.rect.width, mapArea.rect.height) * 0.5f -
+                Mathf.Min(northPole.rect.width, northPole.rect.height) * 0.42f;
+            northPole.anchoredPosition = new Vector2(0f, radius);
+            northPole.localEulerAngles =
+                new Vector3(0f, 0f, target.eulerAngles.y);
+        }
+
+        private static void ApplyMarkerVisual(
+            RawImage marker,
+            Texture texture,
+            Sprite sprite)
+        {
+            if (sprite != null && sprite.texture != null)
+            {
+                Texture spriteTexture = sprite.texture;
+                Rect spriteRect = sprite.textureRect;
+                marker.texture = spriteTexture;
+                marker.uvRect = new Rect(
+                    spriteRect.x / spriteTexture.width,
+                    spriteRect.y / spriteTexture.height,
+                    spriteRect.width / spriteTexture.width,
+                    spriteRect.height / spriteTexture.height);
+                return;
+            }
+
+            if (texture != null)
+            {
+                marker.texture = texture;
+            }
+
+            marker.uvRect = new Rect(0f, 0f, 1f, 1f);
+        }
+
+        private Transform GetOtherPlayer()
+        {
+            if (GameController.Instance == null)
+            {
+                return null;
+            }
+
+            PlayerController other =
+                playerId == 1
+                    ? GameController.Instance.PlayerTwo
+                    : GameController.Instance.PlayerOne;
+            return other == null ? null : other.transform;
         }
     }
 }

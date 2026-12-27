@@ -8,119 +8,138 @@ namespace ScoopZ
         [SerializeField] private Vector3 displayOffset =
             new Vector3(0f, 2.2f, 0f);
         [SerializeField] private float indicatorSize = 0.35f;
+        [SerializeField] private float iconSize = 0.85f;
 
-        private TextMesh textMesh;
-        private GameObject baseIndicator;
-        private GameObject toppingIndicator;
+        private SpriteRenderer iconRenderer;
 
         public void Show(CustomerOrder order)
         {
             EnsureVisuals();
 
-            if (!order.IsValid)
+            if (!order.IsValid || order.Recipe.Icon == null)
             {
-                textMesh.text = "No Order";
-                baseIndicator.SetActive(false);
-                toppingIndicator.SetActive(false);
+                iconRenderer.enabled = false;
+                iconRenderer.sprite = null;
                 return;
             }
 
-            textMesh.text = order.DisplayName;
-            baseIndicator.SetActive(true);
-            toppingIndicator.SetActive(true);
-
-            ApplyColor(
-                baseIndicator,
-                order.Recipe.BaseIngredient.Color);
-            ApplyColor(
-                toppingIndicator,
-                order.Recipe.Topping.Color);
+            iconRenderer.sprite = order.Recipe.Icon;
+            iconRenderer.enabled = true;
+            FitIcon();
         }
 
         public void Hide()
         {
-            if (textMesh != null)
+            if (iconRenderer != null)
             {
-                textMesh.text = string.Empty;
-            }
-
-            if (baseIndicator != null)
-            {
-                baseIndicator.SetActive(false);
-            }
-
-            if (toppingIndicator != null)
-            {
-                toppingIndicator.SetActive(false);
+                iconRenderer.enabled = false;
+                iconRenderer.sprite = null;
             }
         }
 
-        private void EnsureVisuals()
+        private void LateUpdate()
         {
-            if (textMesh != null)
+            if (iconRenderer == null || !iconRenderer.enabled)
             {
                 return;
             }
 
-            GameObject textObject = new GameObject("Order Text");
-            textObject.transform.SetParent(transform, false);
-            textObject.transform.localPosition =
-                displayOffset + Vector3.up * 0.35f;
-            textMesh = textObject.AddComponent<TextMesh>();
-            textMesh.anchor = TextAnchor.MiddleCenter;
-            textMesh.alignment = TextAlignment.Center;
-            textMesh.characterSize = 0.12f;
-            textMesh.fontSize = 32;
-            textMesh.color = Color.white;
-            textMesh.text = string.Empty;
-
-            baseIndicator = CreateIndicator(
-                "Base Indicator",
-                PrimitiveType.Sphere,
-                displayOffset + Vector3.left * 0.35f);
-            toppingIndicator = CreateIndicator(
-                "Topping Indicator",
-                PrimitiveType.Cube,
-                displayOffset + Vector3.right * 0.35f);
-        }
-
-        private GameObject CreateIndicator(
-            string name,
-            PrimitiveType primitive,
-            Vector3 localPosition)
-        {
-            GameObject indicator =
-                GameObject.CreatePrimitive(primitive);
-            indicator.name = name;
-            indicator.transform.SetParent(transform, false);
-            indicator.transform.localPosition = localPosition;
-            indicator.transform.localScale =
-                Vector3.one * indicatorSize;
-
-            Collider collider =
-                indicator.GetComponent<Collider>();
-            if (collider != null)
+            Camera camera = ResolveCamera();
+            if (camera == null)
             {
-                Destroy(collider);
+                return;
             }
 
-            return indicator;
+            Vector3 toCamera =
+                camera.transform.position - iconRenderer.transform.position;
+            toCamera.y = 0f;
+            if (toCamera.sqrMagnitude <= 0.0001f)
+            {
+                return;
+            }
+
+            iconRenderer.transform.rotation =
+                Quaternion.LookRotation(-toCamera.normalized, Vector3.up);
         }
 
-        private static void ApplyColor(
-            GameObject indicator,
-            Color color)
+        private void EnsureVisuals()
         {
-            Renderer renderer = indicator.GetComponent<Renderer>();
-            if (renderer != null)
+            if (iconRenderer != null)
             {
-                renderer.sharedMaterial =
-                    new Material(Shader.Find(
-                        "Universal Render Pipeline/Lit"))
-                    {
-                        color = color
-                    };
+                return;
             }
+
+            Transform existing = transform.Find("Order Icon");
+            GameObject iconObject =
+                existing != null
+                    ? existing.gameObject
+                    : new GameObject("Order Icon");
+            iconObject.transform.SetParent(transform, false);
+            iconObject.transform.localPosition = displayOffset;
+            iconRenderer = iconObject.GetComponent<SpriteRenderer>();
+            if (iconRenderer == null)
+            {
+                iconRenderer = iconObject.AddComponent<SpriteRenderer>();
+            }
+
+            iconRenderer.enabled = false;
+            _ = indicatorSize;
+        }
+
+        private void FitIcon()
+        {
+            if (iconRenderer.sprite == null)
+            {
+                return;
+            }
+
+            Vector2 spriteSize = iconRenderer.sprite.bounds.size;
+            float largest = Mathf.Max(spriteSize.x, spriteSize.y);
+            float scale = largest <= 0.0001f
+                ? iconSize
+                : iconSize / largest;
+            iconRenderer.transform.localScale = Vector3.one * scale;
+        }
+
+        private Camera ResolveCamera()
+        {
+            if (GameController.Instance != null)
+            {
+                PlayerController playerOne =
+                    GameController.Instance.PlayerOne;
+                PlayerController playerTwo =
+                    GameController.Instance.PlayerTwo;
+                Camera first = playerOne == null
+                    ? null
+                    : playerOne.GetComponentInChildren<Camera>();
+                Camera second = playerTwo == null
+                    ? null
+                    : playerTwo.GetComponentInChildren<Camera>();
+                if (first != null && second != null)
+                {
+                    float firstDistance =
+                        (first.transform.position - transform.position)
+                        .sqrMagnitude;
+                    float secondDistance =
+                        (second.transform.position - transform.position)
+                        .sqrMagnitude;
+                    return firstDistance <= secondDistance
+                        ? first
+                        : second;
+                }
+
+                if (first != null)
+                {
+                    return first;
+                }
+
+                if (second != null)
+                {
+                    return second;
+                }
+            }
+
+            return Camera.main;
         }
     }
 }

@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d23ab2e8c178fe644afcd918363d13ae, type: 3}
+  m_Name: Banana-Chery
+  m_EditorClassIdentifier: Assembly-CSharp::ScoopZ.IceCreamRecipe
+  recipeId: Banana-Chery
+  displayName: Banana-Chery
+  baseIngredient: {fileID: 11400000, guid: 3f6bc27fe6f096e4bac70f79d418cc84, type: 2}
+  topping: {fileID: 11400000, guid: 771121753830b02489e921ededab5140, type: 2}
+  icon: {fileID: 21300000, guid: 0967ff25b0475814faf7fe4b6578e0b9, type: 2}

@@ -9,14 +9,19 @@ namespace ScoopZ
         [SerializeField] private CustomerController customerPrefab;
         [SerializeField] private int maximumActiveCustomers = 4;
         [SerializeField] private float spawnInterval = 8f;
-        [SerializeField] private float customerMovementSpeed = 1.5f;
+        [SerializeField] private float customerMovementSpeedMin = 1.2f;
+        [SerializeField] private float customerMovementSpeedMax = 2f;
         [SerializeField] private float customerResponseTime = 45f;
         [SerializeField] private float minimumSpawnDistanceFromPlayers = 3f;
-        [SerializeField] private Vector2 arenaMinimum = new Vector2(-9f, -9f);
-        [SerializeField] private Vector2 arenaMaximum = new Vector2(9f, 9f);
+        [SerializeField] private Vector2 arenaMinimum = new Vector2(-18f, -18f);
+        [SerializeField] private Vector2 arenaMaximum = new Vector2(18f, 18f);
         [SerializeField] private Transform[] players;
         [SerializeField] private OrderGenerator orderGenerator;
+        [SerializeField] private ArenaGround arenaGround;
+        [SerializeField] private Transform spawnParent;
         [SerializeField] private GameObject[] characterPrefabs;
+        [SerializeField] private MinimapFieldMap fieldMap;
+        [SerializeField] private float customerAreaScale = 0.8f;
 
         private readonly List<CustomerController> activeCustomers =
             new List<CustomerController>();
@@ -31,7 +36,8 @@ namespace ScoopZ
             Transform[] playerTransforms,
             int maxCustomers,
             float interval,
-            float movementSpeed,
+            float movementSpeedMin,
+            float movementSpeedMax,
             float responseTime,
             float minimumPlayerDistance,
             Vector2 minimumBounds,
@@ -41,7 +47,8 @@ namespace ScoopZ
             players = playerTransforms;
             maximumActiveCustomers = maxCustomers;
             spawnInterval = interval;
-            customerMovementSpeed = movementSpeed;
+            customerMovementSpeedMin = movementSpeedMin;
+            customerMovementSpeedMax = movementSpeedMax;
             customerResponseTime = responseTime;
             minimumSpawnDistanceFromPlayers = minimumPlayerDistance;
             arenaMinimum = minimumBounds;
@@ -51,6 +58,39 @@ namespace ScoopZ
         public void ConfigureOrderGenerator(OrderGenerator generator)
         {
             orderGenerator = generator;
+        }
+
+        public void ConfigureGround(ArenaGround ground)
+        {
+            arenaGround = ground;
+        }
+
+        public void ConfigureField(
+            MinimapFieldMap map,
+            float areaScale)
+        {
+            fieldMap = map;
+            customerAreaScale = Mathf.Clamp(areaScale, 0.1f, 1f);
+        }
+
+        public void ApplyRules(
+            int maxCustomers,
+            float interval,
+            float movementSpeedMin,
+            float movementSpeedMax,
+            float minimumPlayerDistance,
+            Vector2 minimumBounds,
+            Vector2 maximumBounds)
+        {
+            maximumActiveCustomers = maxCustomers;
+            spawnInterval = interval;
+            customerMovementSpeedMin = Mathf.Max(0.1f, movementSpeedMin);
+            customerMovementSpeedMax = Mathf.Max(
+                customerMovementSpeedMin,
+                movementSpeedMax);
+            minimumSpawnDistanceFromPlayers = minimumPlayerDistance;
+            arenaMinimum = minimumBounds;
+            arenaMaximum = maximumBounds;
         }
 
         public void ConfigureCharacterPrefabs(
@@ -113,7 +153,11 @@ namespace ScoopZ
             }
 
             CustomerController customer =
-                Instantiate(customerPrefab, spawnPosition, Quaternion.identity);
+                Instantiate(
+                    customerPrefab,
+                    spawnPosition,
+                    Quaternion.identity,
+                    spawnParent);
             customer.name = $"Customer {nextCustomerId + 1}";
             if (characterPrefabs != null &&
                 characterPrefabs.Length > 0)
@@ -123,9 +167,13 @@ namespace ScoopZ
                         nextCustomerId % characterPrefabs.Length];
                 customer.ConfigureCharacter(characterPrefab);
             }
+            customer.ConfigureField(fieldMap, customerAreaScale);
+            customer.ConfigureGround(arenaGround);
             customer.Initialize(
                 nextCustomerId++,
-                customerMovementSpeed,
+                Random.Range(
+                    customerMovementSpeedMin,
+                    customerMovementSpeedMax),
                 arenaMinimum,
                 arenaMaximum);
             customer.LeavingArena += HandleCustomerLeaving;
@@ -147,10 +195,23 @@ namespace ScoopZ
 
             for (int attempt = 0; attempt < 40; attempt++)
             {
-                Vector3 candidate = new Vector3(
-                    Random.Range(arenaMinimum.x, arenaMaximum.x),
-                    GetCustomerFloorY(),
-                    Random.Range(arenaMinimum.y, arenaMaximum.y));
+                Vector3 candidate;
+                if (fieldMap != null &&
+                    fieldMap.TryGetRandomPoint(
+                        customerAreaScale,
+                        0f,
+                        out candidate))
+                {
+                    candidate.y = GetCustomerFloorY(candidate);
+                }
+                else
+                {
+                    candidate = new Vector3(
+                        Random.Range(arenaMinimum.x, arenaMaximum.x),
+                        0f,
+                        Random.Range(arenaMinimum.y, arenaMaximum.y));
+                    candidate.y = GetCustomerFloorY(candidate);
+                }
 
                 if (!IsFarEnoughFromPlayers(candidate) ||
                     IsTooCloseToCustomer(candidate))
@@ -165,22 +226,15 @@ namespace ScoopZ
             return false;
         }
 
-        private float GetCustomerFloorY()
+        private float GetCustomerFloorY(Vector3 worldPosition)
         {
-            CapsuleCollider collider =
-                customerPrefab.GetComponent<CapsuleCollider>();
-            float height =
-                collider == null
-                    ? 2f
-                    : collider.height;
-            float scaleY =
-                Mathf.Abs(customerPrefab.transform.localScale.y);
-            float centerY =
-                collider == null
-                    ? 0f
-                    : collider.center.y;
-            return height * scaleY * 0.5f +
-                   centerY * scaleY;
+            if (arenaGround != null &&
+                arenaGround.TryGetHeight(worldPosition, out float sampledY))
+            {
+                return sampledY;
+            }
+
+            return 0f;
         }
 
         private bool IsFarEnoughFromPlayers(Vector3 candidate)
@@ -220,6 +274,19 @@ namespace ScoopZ
         private void HandleCustomerLeaving(CustomerController customer)
         {
             activeCustomers.Remove(customer);
+        }
+
+        private void OnDrawGizmos()
+        {
+            Gizmos.color = new Color(0.35f, 0.95f, 0.45f, 0.95f);
+            Vector3 a = new Vector3(arenaMinimum.x, 0.7f, arenaMinimum.y);
+            Vector3 b = new Vector3(arenaMaximum.x, 0.7f, arenaMinimum.y);
+            Vector3 c = new Vector3(arenaMaximum.x, 0.7f, arenaMaximum.y);
+            Vector3 d = new Vector3(arenaMinimum.x, 0.7f, arenaMaximum.y);
+            Gizmos.DrawLine(a, b);
+            Gizmos.DrawLine(b, c);
+            Gizmos.DrawLine(c, d);
+            Gizmos.DrawLine(d, a);
         }
     }
 }

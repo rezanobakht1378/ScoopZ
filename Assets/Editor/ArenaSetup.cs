@@ -22,7 +22,8 @@ namespace ScoopZ.Editor
         [MenuItem("ScoopZ/Setup Field v1 Arena")]
         public static void Setup()
         {
-            if (GameObject.Find(ArenaName) != null)
+            if (GameObject.Find(ArenaName) != null ||
+                GameObject.Find("ScoopZ Field V2") != null)
             {
                 return;
             }

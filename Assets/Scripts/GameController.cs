@@ -1,0 +1,491 @@
+using UnityEngine;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.Serialization;
+
+namespace ScoopZ
+{
+    [DefaultExecutionOrder(-100)]
+    [DisallowMultipleComponent]
+    [RequireComponent(typeof(SplitScreenManager))]
+    public sealed class GameController : MonoBehaviour
+    {
+        public static GameController Instance { get; private set; }
+
+        [Header("Players")]
+        [SerializeField] private PlayerController playerOne;
+        [SerializeField] private PlayerController playerTwo;
+        [SerializeField] private Camera playerOneCamera;
+        [SerializeField] private Camera playerTwoCamera;
+        [SerializeField] private Transform playerOneBase;
+        [SerializeField] private Transform playerTwoBase;
+
+        [Header("Systems")]
+        [SerializeField] private MatchTimer matchTimer;
+        [SerializeField] private CustomerSpawner customerSpawner;
+        [SerializeField] private OrderGenerator orderGenerator;
+        [SerializeField] private IngredientSpawner ingredientSpawner;
+        [SerializeField] private ArenaGround arenaGround;
+        [SerializeField] private MinimapFieldMap fieldMap;
+
+        [Header("Match")]
+        [SerializeField] private float matchDuration = 180f;
+        [SerializeField] private float overtimeDuration = 60f;
+
+        [Header("Arena")]
+        [SerializeField] private Vector2 arenaMin = new Vector2(-18f, -18f);
+        [SerializeField] private Vector2 arenaMax = new Vector2(18f, 18f);
+        [SerializeField] private int ingredientCopiesPerCustomer = 2;
+        [SerializeField] private float ingredientSpawnSpacing = 2.2f;
+        [SerializeField] private float ingredientScale = 1f;
+        [SerializeField] private float ingredientSpawnHeight = 0.6f;
+
+        [Header("Customers")]
+        [SerializeField] private int maxCustomers = 4;
+        [SerializeField] private float customerSpawnInterval = 8f;
+        [FormerlySerializedAs("customerMoveSpeed")]
+        [SerializeField] private float customerMoveSpeedMin = 1.2f;
+        [SerializeField] private float customerMoveSpeedMax = 2f;
+        [SerializeField] private float minimumSpawnDistanceFromPlayers = 3f;
+        [SerializeField] private float customerAreaScale = 0.8f;
+
+        [Header("Orders")]
+        [SerializeField] private RecipeBook recipeBook;
+        [SerializeField] private bool avoidRepeatingOrders = true;
+
+        [Header("Player Rules")]
+        [SerializeField] private float playerMoveSpeed = 5f;
+        [SerializeField] private float pickupDistance = 3f;
+        [SerializeField] private float projectileSpeed = 18f;
+        [SerializeField] private float lookYawSpeed = 90f;
+        [SerializeField] private float lookPitchSpeed = 90f;
+        [SerializeField] private float maxLookUp = 60f;
+        [SerializeField] private float maxLookDown = 60f;
+        [SerializeField] private float gunMaxCharge = 100f;
+        [FormerlySerializedAs("gunBaseCharge")]
+        [SerializeField] private float gunChargeRate = 8f;
+        [SerializeField] private float gunChargeRange = 6f;
+        [SerializeField] private float ingredientShotCost = 12f;
+        [SerializeField] private float iceCreamShotCost = 28f;
+        [SerializeField] private float mixDuration = 1.5f;
+
+        private IceCreamRecipe lastRecipe;
+
+        public PlayerController PlayerOne => playerOne;
+        public PlayerController PlayerTwo => playerTwo;
+        public Vector2 ArenaMin => arenaMin;
+        public Vector2 ArenaMax => arenaMax;
+        public RecipeBook RecipeBook => recipeBook;
+
+        private void Awake()
+        {
+            Instance = this;
+
+            SplitScreenManager splitScreenManager =
+                GetComponent<SplitScreenManager>();
+            splitScreenManager.Initialize(playerOneCamera, playerTwoCamera);
+            if (!splitScreenManager.Configure())
+            {
+                enabled = false;
+                return;
+            }
+
+            if (playerOne == null || playerTwo == null)
+            {
+                Debug.LogError(
+                    "GameController requires both PlayerController references.",
+                    this);
+                enabled = false;
+                return;
+            }
+
+            ApplyMatchSettings();
+            ApplyCustomerSettings();
+            ApplyOrderSettings();
+            ApplyIngredientSettings();
+            SnapPlayersToGround();
+            ApplyPlayerSettings(playerOne);
+            ApplyPlayerSettings(playerTwo);
+            ApplyLookSettings(playerOneCamera);
+            ApplyLookSettings(playerTwoCamera);
+            EnableCameraPostProcessing(playerOneCamera);
+            EnableCameraPostProcessing(playerTwoCamera);
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this)
+            {
+                Instance = null;
+            }
+        }
+
+        public PlayerController GetPlayer(int playerId)
+        {
+            if (playerOne != null && playerOne.PlayerId == playerId)
+            {
+                return playerOne;
+            }
+
+            if (playerTwo != null && playerTwo.PlayerId == playerId)
+            {
+                return playerTwo;
+            }
+
+            return null;
+        }
+
+        public bool TryCreateOrder(out CustomerOrder order)
+        {
+            order = default;
+
+            RecipeBook book = recipeBook;
+            if (book == null || book.Recipes.Count == 0)
+            {
+                Debug.LogError(
+                    "GameController requires a non-empty RecipeBook.",
+                    this);
+                return false;
+            }
+
+            IceCreamRecipe recipe = PickRecipe(book);
+            if (recipe == null)
+            {
+                Debug.LogError(
+                    "RecipeBook contains a null recipe.",
+                    this);
+                return false;
+            }
+
+            lastRecipe = recipe;
+            order = new CustomerOrder
+            {
+                Recipe = recipe
+            };
+            return order.IsValid;
+        }
+
+        private IceCreamRecipe PickRecipe(RecipeBook book)
+        {
+            int recipeCount = book.Recipes.Count;
+            if (!avoidRepeatingOrders ||
+                lastRecipe == null ||
+                recipeCount == 1)
+            {
+                return book.Recipes[Random.Range(0, recipeCount)];
+            }
+
+            for (int attempt = 0; attempt < 8; attempt++)
+            {
+                IceCreamRecipe candidate =
+                    book.Recipes[Random.Range(0, recipeCount)];
+                if (candidate != null && candidate != lastRecipe)
+                {
+                    return candidate;
+                }
+            }
+
+            for (int i = 0; i < recipeCount; i++)
+            {
+                IceCreamRecipe candidate = book.Recipes[i];
+                if (candidate != null && candidate != lastRecipe)
+                {
+                    return candidate;
+                }
+            }
+
+            return lastRecipe;
+        }
+
+        private void ApplyMatchSettings()
+        {
+            if (matchTimer != null)
+            {
+                matchTimer.Configure(
+                    matchDuration,
+                    overtimeDuration,
+                    overtimeDuration);
+            }
+        }
+
+        private void ApplyCustomerSettings()
+        {
+            if (customerSpawner == null)
+            {
+                return;
+            }
+
+            customerSpawner.ApplyRules(
+                maxCustomers,
+                customerSpawnInterval,
+                customerMoveSpeedMin,
+                customerMoveSpeedMax,
+                minimumSpawnDistanceFromPlayers,
+                arenaMin,
+                arenaMax);
+            customerSpawner.ConfigureGround(arenaGround);
+            customerSpawner.ConfigureField(fieldMap, customerAreaScale);
+        }
+
+        private void ApplyOrderSettings()
+        {
+            if (orderGenerator != null && recipeBook != null)
+            {
+                orderGenerator.Configure(recipeBook);
+            }
+        }
+
+        private void ApplyIngredientSettings()
+        {
+            if (ingredientSpawner == null)
+            {
+                return;
+            }
+
+            ingredientSpawner.ApplyRules(
+                arenaGround,
+                arenaMin,
+                arenaMax,
+                ingredientCopiesPerCustomer,
+                ingredientSpawnSpacing);
+            ingredientSpawner.ApplyPresentation(
+                ingredientScale,
+                ingredientSpawnHeight);
+        }
+
+        private void ApplyPlayerSettings(PlayerController player)
+        {
+            player.ApplyMoveSpeed(playerMoveSpeed);
+
+            PlayerPickupController pickup =
+                player.GetComponent<PlayerPickupController>();
+            if (pickup != null)
+            {
+                pickup.ApplyPickupDistance(pickupDistance);
+            }
+
+            WeaponController weapon =
+                player.GetComponent<WeaponController>();
+            if (weapon != null)
+            {
+                weapon.ApplyProjectileSpeed(projectileSpeed);
+                weapon.ApplyGunSettings(
+                    gunMaxCharge,
+                    gunChargeRate,
+                    gunChargeRange,
+                    ingredientShotCost,
+                    iceCreamShotCost,
+                    mixDuration);
+                weapon.ConfigureChargeBase(
+                    player.PlayerId == 1
+                        ? playerOneBase
+                        : playerTwoBase);
+            }
+        }
+
+        private void ApplyLookSettings(Camera camera)
+        {
+            if (camera == null)
+            {
+                return;
+            }
+
+            PlayerCameraController cameraController =
+                camera.GetComponent<PlayerCameraController>();
+            if (cameraController != null)
+            {
+                cameraController.ApplyLookSettings(
+                    lookYawSpeed,
+                    lookPitchSpeed,
+                    maxLookUp,
+                    maxLookDown);
+            }
+        }
+
+        private void SnapPlayersToGround()
+        {
+            SnapPlayerToGround(playerOne);
+            SnapPlayerToGround(playerTwo);
+        }
+
+        private void SnapPlayerToGround(PlayerController player)
+        {
+            if (player == null || arenaGround == null)
+            {
+                return;
+            }
+
+            CharacterController controller =
+                player.GetComponent<CharacterController>();
+            Vector3 position = player.transform.position;
+            if (!arenaGround.TryGetHeight(position, out float groundY))
+            {
+                return;
+            }
+
+            position.y = groundY;
+            if (controller != null)
+            {
+                controller.enabled = false;
+            }
+
+            player.transform.position = position;
+            if (controller != null)
+            {
+                controller.enabled = true;
+            }
+        }
+
+        private static void EnableCameraPostProcessing(Camera camera)
+        {
+            if (camera == null)
+            {
+                return;
+            }
+
+            UniversalAdditionalCameraData cameraData =
+                camera.GetUniversalAdditionalCameraData();
+            cameraData.renderPostProcessing = true;
+            cameraData.antialiasing =
+                AntialiasingMode.FastApproximateAntialiasing;
+        }
+
+        private void OnDrawGizmos()
+        {
+            float groundY = 0.7f;
+            if (arenaGround != null &&
+                arenaGround.TryGetHeight(Vector3.zero, out float sampledY))
+            {
+                groundY = sampledY;
+            }
+
+            DrawFieldGizmo(groundY);
+        }
+
+        private void DrawFieldGizmo(float groundY)
+        {
+            Gizmos.color = new Color(0.2f, 0.85f, 1f, 0.95f);
+            if (fieldMap != null && fieldMap.FieldPoints != null)
+            {
+                Transform[] points = fieldMap.FieldPoints;
+                Transform previous = null;
+                Transform first = null;
+                for (int i = 0; i < points.Length; i++)
+                {
+                    Transform point = points[i];
+                    if (point == null)
+                    {
+                        continue;
+                    }
+
+                    Vector3 position = point.position;
+                    position.y = groundY;
+                    Gizmos.DrawSphere(position, 0.28f);
+                    if (first == null)
+                    {
+                        first = point;
+                    }
+
+                    if (previous != null)
+                    {
+                        Vector3 previousPosition = previous.position;
+                        previousPosition.y = groundY;
+                        Gizmos.DrawLine(previousPosition, position);
+                    }
+
+                    previous = point;
+                }
+
+                if (previous != null && first != null)
+                {
+                    Vector3 previousPosition = previous.position;
+                    Vector3 firstPosition = first.position;
+                    previousPosition.y = groundY;
+                    firstPosition.y = groundY;
+                    Gizmos.DrawLine(previousPosition, firstPosition);
+                }
+            }
+
+            DrawCustomerAreaGizmo(groundY);
+
+            Gizmos.color = new Color(1f, 0.82f, 0.2f, 0.9f);
+            Vector3 min = new Vector3(arenaMin.x, groundY, arenaMin.y);
+            Vector3 max = new Vector3(arenaMax.x, groundY, arenaMax.y);
+            Vector3 a = new Vector3(min.x, groundY, min.z);
+            Vector3 b = new Vector3(max.x, groundY, min.z);
+            Vector3 c = new Vector3(max.x, groundY, max.z);
+            Vector3 d = new Vector3(min.x, groundY, max.z);
+            Gizmos.DrawLine(a, b);
+            Gizmos.DrawLine(b, c);
+            Gizmos.DrawLine(c, d);
+            Gizmos.DrawLine(d, a);
+        }
+
+        private void DrawCustomerAreaGizmo(float groundY)
+        {
+            if (fieldMap == null || fieldMap.FieldPoints == null)
+            {
+                return;
+            }
+
+            Transform[] points = fieldMap.FieldPoints;
+            Vector2 center = Vector2.zero;
+            int count = 0;
+            for (int i = 0; i < points.Length; i++)
+            {
+                if (points[i] == null)
+                {
+                    continue;
+                }
+
+                center += new Vector2(
+                    points[i].position.x,
+                    points[i].position.z);
+                count++;
+            }
+
+            if (count < 3)
+            {
+                return;
+            }
+
+            center /= count;
+            float scale = Mathf.Clamp(customerAreaScale, 0.1f, 1f);
+            Gizmos.color = new Color(0.35f, 1f, 0.45f, 0.95f);
+            Vector3 previous = Vector3.zero;
+            Vector3 first = Vector3.zero;
+            bool hasPrevious = false;
+            for (int i = 0; i < points.Length; i++)
+            {
+                if (points[i] == null)
+                {
+                    continue;
+                }
+
+                Vector2 offset = new Vector2(
+                    points[i].position.x - center.x,
+                    points[i].position.z - center.y);
+                Vector2 scaled = center + offset * scale;
+                Vector3 position = new Vector3(
+                    scaled.x,
+                    groundY,
+                    scaled.y);
+                Gizmos.DrawSphere(position, 0.2f);
+                if (!hasPrevious)
+                {
+                    first = position;
+                    previous = position;
+                    hasPrevious = true;
+                    continue;
+                }
+
+                Gizmos.DrawLine(previous, position);
+                previous = position;
+            }
+
+            if (hasPrevious)
+            {
+                Gizmos.DrawLine(previous, first);
+            }
+        }
+    }
+}

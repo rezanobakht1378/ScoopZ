@@ -13,6 +13,8 @@ namespace ScoopZ.Editor
             "Assets/ART/Data";
         private const string IngredientFolder =
             "Assets/Prefabs/Ingredients";
+        private const string IceCreamFolder =
+            "Assets/Prefabs/IceCreams";
         private const string IngredientModelFolder =
             "Assets/ART/Models";
         private const string IngredientMaterialFolder =
@@ -26,7 +28,8 @@ namespace ScoopZ.Editor
         [MenuItem("ScoopZ/Setup Delivery System")]
         public static void Setup()
         {
-            if (EditorApplication.isPlaying)
+            if (EditorApplication.isPlaying ||
+                GameObject.Find("GameController") != null)
             {
                 return;
             }
@@ -167,18 +170,19 @@ namespace ScoopZ.Editor
             CreateIngredientPrefabs()
         {
             EnsureFolder("Assets/Prefabs", "Ingredients");
+            EnsureFolder("Assets/Prefabs", "IceCreams");
 
             string[] baseIds =
             {
-                "Vanilla",
+                "Banana",
                 "Chocolate",
                 "Strawberry"
             };
             string[] toppingIds =
             {
-                "ChocolateSauce",
-                "Nuts",
-                "Sprinkles"
+                "ChocolateBar",
+                "Cherry",
+                "Sprinkels"
             };
 
             IngredientSpawner.SpawnEntry[] entries =
@@ -190,13 +194,9 @@ namespace ScoopZ.Editor
                 IngredientDefinition definition =
                     AssetDatabase.LoadAssetAtPath<IngredientDefinition>(
                         $"{DataFolder}/{baseIds[i]}.asset");
-                entries[index++] = CreateIngredientEntry(
+                entries[index++] = CreateIceCreamEntry(
                     definition,
-                    PrimitiveType.Sphere,
-                    new Vector3(-6f + i * 2f, 0.135f, 4f),
-                    null,
-                    null,
-                    null);
+                    new Vector3(-6f + i * 2f, 2.2f, 4f));
             }
 
             for (int i = 0; i < toppingIds.Length; i++)
@@ -214,6 +214,36 @@ namespace ScoopZ.Editor
             }
 
             return entries;
+        }
+
+        private static IngredientSpawner.SpawnEntry
+            CreateIceCreamEntry(
+                IngredientDefinition definition,
+                Vector3 position)
+        {
+            IngredientSpawner.SpawnEntry entry =
+                new IngredientSpawner.SpawnEntry
+                {
+                    Definition = definition,
+                    Position = position
+                };
+
+            if (definition == null)
+            {
+                return entry;
+            }
+
+            string path =
+                $"{IceCreamFolder}/{definition.IngredientId}.prefab";
+            entry.Prefab =
+                AssetDatabase.LoadAssetAtPath<IngredientPickup>(path);
+            if (entry.Prefab == null)
+            {
+                Debug.LogError(
+                    $"Ice cream prefab was not found at '{path}'.");
+            }
+
+            return entry;
         }
 
         private static IngredientSpawner.SpawnEntry

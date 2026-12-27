@@ -23,8 +23,15 @@ namespace ScoopZ
         [SerializeField] private float movementSpeed = 1.5f;
         [SerializeField] private float arrivalDistance = 0.35f;
         [SerializeField] private float minDestinationDistance = 2f;
-        [SerializeField] private Vector2 arenaMin = new Vector2(-9f, -9f);
-        [SerializeField] private Vector2 arenaMax = new Vector2(9f, 9f);
+        [SerializeField] private Vector2 arenaMin = new Vector2(-18f, -18f);
+        [SerializeField] private Vector2 arenaMax = new Vector2(18f, 18f);
+        [SerializeField] private Transform baseMesh;
+        [SerializeField] private AnimationClip walkClip;
+        [SerializeField] private RuntimeAnimatorController walkController;
+        [SerializeField] private float turnSpeed = 8f;
+        [SerializeField] private MinimapFieldMap fieldMap;
+        [SerializeField] private float fieldAreaScale = 0.8f;
+        [SerializeField] private ArenaGround arenaGround;
 
         private int customerId;
         private State state;
@@ -64,12 +71,11 @@ namespace ScoopZ
                 Destroy(characterVisual);
             }
 
-            Transform existingBase =
-                transform.Find("Base_Mesh");
-            if (existingBase != null)
+            if (baseMesh != null)
             {
-                existingBase.gameObject.SetActive(false);
-                Destroy(existingBase.gameObject);
+                baseMesh.gameObject.SetActive(false);
+                Destroy(baseMesh.gameObject);
+                baseMesh = null;
             }
 
             characterVisual =
@@ -78,8 +84,7 @@ namespace ScoopZ
             characterVisual.transform.SetParent(
                 transform,
                 false);
-            characterVisual.transform.localPosition =
-                new Vector3(0f, -1f, 0f);
+            characterVisual.transform.localPosition = Vector3.zero;
             characterVisual.transform.localRotation =
                 Quaternion.identity;
 
@@ -89,6 +94,87 @@ namespace ScoopZ
             if (legacyInput != null)
             {
                 legacyInput.enabled = false;
+            }
+
+            DisableNestedCustomerLogic();
+            PlayWalkAnimation();
+        }
+
+        public void ConfigureField(
+            MinimapFieldMap map,
+            float areaScale)
+        {
+            fieldMap = map;
+            fieldAreaScale = Mathf.Clamp(areaScale, 0.1f, 1f);
+        }
+
+        public void ConfigureGround(ArenaGround ground)
+        {
+            arenaGround = ground;
+            SnapToGround();
+        }
+
+        private void PlayWalkAnimation()
+        {
+            if (characterVisual == null)
+            {
+                return;
+            }
+
+            Animator[] animators =
+                characterVisual.GetComponentsInChildren<Animator>(true);
+            for (int i = 0; i < animators.Length; i++)
+            {
+                animators[i].runtimeAnimatorController = null;
+                animators[i].applyRootMotion = false;
+            }
+
+            CharacterClipPlayer player =
+                characterVisual.GetComponent<CharacterClipPlayer>();
+            if (player == null)
+            {
+                player =
+                    characterVisual.AddComponent<CharacterClipPlayer>();
+            }
+
+            if (walkClip != null)
+            {
+                player.Play(walkClip);
+                return;
+            }
+
+            if (walkController != null)
+            {
+                player.PlayController(walkController);
+            }
+        }
+
+        private void DisableNestedCustomerLogic()
+        {
+            CustomerController[] nestedControllers =
+                characterVisual.GetComponentsInChildren<CustomerController>(
+                    true);
+            for (int i = 0; i < nestedControllers.Length; i++)
+            {
+                if (nestedControllers[i] != this)
+                {
+                    nestedControllers[i].enabled = false;
+                }
+            }
+
+            OrderDisplay[] nestedDisplays =
+                characterVisual.GetComponentsInChildren<OrderDisplay>(true);
+            for (int i = 0; i < nestedDisplays.Length; i++)
+            {
+                nestedDisplays[i].enabled = false;
+            }
+
+            CapsuleCollider[] nestedColliders =
+                characterVisual.GetComponentsInChildren<CapsuleCollider>(
+                    true);
+            for (int i = 0; i < nestedColliders.Length; i++)
+            {
+                nestedColliders[i].enabled = false;
             }
         }
 
@@ -165,6 +251,7 @@ namespace ScoopZ
 
             state = State.OrderCompleted;
             HideAngryEffect();
+            HideOrderDisplay();
         }
 
         public void FailOrder()
@@ -244,6 +331,7 @@ namespace ScoopZ
             }
 
             UpdateAngryEffect();
+            SnapToGround();
 
             if (state == State.OrderCompleted ||
                 state == State.OrderFailed ||
@@ -314,14 +402,53 @@ namespace ScoopZ
                 return;
             }
 
+            Quaternion targetRotation =
+                Quaternion.LookRotation(direction.normalized);
+            transform.rotation = Quaternion.Slerp(
+                transform.rotation,
+                targetRotation,
+                turnSpeed * Time.deltaTime);
             transform.position += direction.normalized *
                 (movementSpeed * Time.deltaTime);
+            if (state != State.LeavingArena)
+            {
+                transform.position = ClampToCustomerArea(transform.position);
+            }
+
+            SnapToGround();
+        }
+
+        private void SnapToGround()
+        {
+            if (arenaGround == null)
+            {
+                return;
+            }
+
+            Vector3 position = transform.position;
+            if (!arenaGround.TryGetHeight(position, out float groundY))
+            {
+                return;
+            }
+
+            position.y = groundY;
+            transform.position = position;
         }
 
         private void ShowAngryEffect()
         {
             EnsureAngryEffect();
             angryEffect.SetActive(true);
+        }
+
+        private void HideOrderDisplay()
+        {
+            OrderDisplay display =
+                GetComponentInChildren<OrderDisplay>();
+            if (display != null)
+            {
+                display.Hide();
+            }
         }
 
         private void HideAngryEffect()
@@ -397,10 +524,7 @@ namespace ScoopZ
 
             do
             {
-                candidate = new Vector3(
-                    UnityEngine.Random.Range(arenaMin.x, arenaMax.x),
-                    transform.position.y,
-                    UnityEngine.Random.Range(arenaMin.y, arenaMax.y));
+                candidate = PickWanderPoint();
                 attempts++;
             }
             while (Vector3.Distance(candidate, transform.position) <
@@ -421,15 +545,56 @@ namespace ScoopZ
 
             Vector2 offset =
                 UnityEngine.Random.insideUnitCircle * 2.5f;
-            destination = new Vector3(
+            destination = ClampToCustomerArea(new Vector3(
                 responseTarget.position.x + offset.x,
                 transform.position.y,
-                responseTarget.position.z + offset.y);
+                responseTarget.position.z + offset.y));
+        }
+
+        private Vector3 PickWanderPoint()
+        {
+            if (fieldMap != null &&
+                fieldMap.TryGetRandomPoint(
+                    fieldAreaScale,
+                    transform.position.y,
+                    out Vector3 fieldPoint))
+            {
+                return fieldPoint;
+            }
+
+            return new Vector3(
+                UnityEngine.Random.Range(arenaMin.x, arenaMax.x),
+                transform.position.y,
+                UnityEngine.Random.Range(arenaMin.y, arenaMax.y));
+        }
+
+        private Vector3 ClampToCustomerArea(Vector3 worldPosition)
+        {
+            if (fieldMap != null &&
+                fieldMap.TryClampToArea(
+                    worldPosition,
+                    fieldAreaScale,
+                    out Vector3 clamped))
+            {
+                clamped.y = worldPosition.y;
+                return clamped;
+            }
+
+            worldPosition.x = Mathf.Clamp(
+                worldPosition.x,
+                arenaMin.x,
+                arenaMax.x);
+            worldPosition.z = Mathf.Clamp(
+                worldPosition.z,
+                arenaMin.y,
+                arenaMax.y);
+            return worldPosition;
         }
 
         private void BeginLeaving()
         {
             state = State.LeavingArena;
+            HideOrderDisplay();
             destination = new Vector3(
                 transform.position.x,
                 transform.position.y,

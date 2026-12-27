@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace ScoopZ
 {
@@ -10,6 +11,7 @@ namespace ScoopZ
             Empty,
             HoldingBaseIngredient,
             HoldingTopping,
+            Mixing,
             ReadyToShoot
         }
 
@@ -22,13 +24,40 @@ namespace ScoopZ
         [SerializeField] private int playerId;
         [SerializeField] private float projectileSpeed = 18f;
         [SerializeField] private float projectileLifetime = 5f;
+        [SerializeField] private float gunMaxCharge = 100f;
+        [FormerlySerializedAs("gunBaseCharge")]
+        [SerializeField] private float gunChargeRate = 8f;
+        [SerializeField] private float gunChargeRange = 6f;
+        [SerializeField] private float ingredientShotCost = 12f;
+        [SerializeField] private float iceCreamShotCost = 28f;
+        [SerializeField] private float mixDuration = 1.5f;
+        [SerializeField] private Transform chargeBase;
 
         private State state;
         private IceCreamRecipe readyRecipe;
-        private IngredientDefinition rawIngredient;
+        private IceCreamRecipe pendingRecipe;
+        private float gunCharge;
+        private float mixTimer;
 
         public State CurrentState => state;
         public IceCreamRecipe ReadyRecipe => readyRecipe;
+        public IceCreamRecipe PendingRecipe => pendingRecipe;
+        public IceCreamRecipe DisplayRecipe =>
+            readyRecipe != null ? readyRecipe : pendingRecipe;
+        public float MixDuration => mixDuration;
+        public float MixProgress01 =>
+            state != State.Mixing || mixDuration <= 0f
+                ? (state == State.ReadyToShoot ? 1f : 0f)
+                : Mathf.Clamp01(1f - mixTimer / mixDuration);
+        public float GunCharge => gunCharge;
+        public float GunMaxCharge => gunMaxCharge;
+        public float GunCharge01 =>
+            gunMaxCharge <= 0f
+                ? 0f
+                : Mathf.Clamp01(gunCharge / gunMaxCharge);
+        public bool IsMixing => state == State.Mixing;
+        public bool IsReady =>
+            state == State.ReadyToShoot && readyRecipe != null;
 
         public void Configure(
             PlayerInputHandler handler,
@@ -56,6 +85,33 @@ namespace ScoopZ
             UpdateState();
         }
 
+        public void ApplyProjectileSpeed(float speed)
+        {
+            projectileSpeed = speed;
+        }
+
+        public void ApplyGunSettings(
+            float maxCharge,
+            float chargeRate,
+            float chargeRange,
+            float ingredientCost,
+            float iceCreamCost,
+            float mixTime)
+        {
+            gunMaxCharge = Mathf.Max(1f, maxCharge);
+            gunChargeRate = Mathf.Max(0f, chargeRate);
+            gunChargeRange = Mathf.Max(0f, chargeRange);
+            ingredientShotCost = Mathf.Max(0f, ingredientCost);
+            iceCreamShotCost = Mathf.Max(0f, iceCreamCost);
+            mixDuration = Mathf.Max(0f, mixTime);
+            gunCharge = gunMaxCharge;
+        }
+
+        public void ConfigureChargeBase(Transform playerBase)
+        {
+            chargeBase = playerBase;
+        }
+
         private void Awake()
         {
             if (inputHandler == null)
@@ -78,6 +134,7 @@ namespace ScoopZ
                 inventory.InventoryChanged += UpdateState;
             }
 
+            gunCharge = gunMaxCharge;
             UpdateState();
         }
 
@@ -91,6 +148,9 @@ namespace ScoopZ
 
         private void Update()
         {
+            RechargeGun();
+            TickMix();
+
             if (inputHandler == null)
             {
                 return;
@@ -103,21 +163,86 @@ namespace ScoopZ
             }
         }
 
-        private void TryShoot()
+        private void RechargeGun()
         {
-            if (projectilePrefab == null ||
-                playerCamera == null)
+            if (gunCharge >= gunMaxCharge || gunChargeRate <= 0f)
+            {
+                gunCharge = Mathf.Min(gunCharge, gunMaxCharge);
+                return;
+            }
+
+            if (!IsNearChargeBase())
             {
                 return;
             }
 
-            bool hasRecipe = state == State.ReadyToShoot &&
-                              readyRecipe != null;
-            bool hasRawIngredient = !hasRecipe &&
-                                    inventory != null &&
-                                    !inventory.IsEmpty;
+            gunCharge = Mathf.Min(
+                gunMaxCharge,
+                gunCharge + gunChargeRate * Time.deltaTime);
+        }
 
+        private bool IsNearChargeBase()
+        {
+            if (chargeBase == null || gunChargeRange <= 0f)
+            {
+                return false;
+            }
+
+            Vector3 offset = transform.position - chargeBase.position;
+            offset.y = 0f;
+            return offset.sqrMagnitude <=
+                gunChargeRange * gunChargeRange;
+        }
+
+        private void TickMix()
+        {
+            if (state != State.Mixing)
+            {
+                return;
+            }
+
+            mixTimer -= Time.deltaTime;
+            if (mixTimer > 0f)
+            {
+                return;
+            }
+
+            readyRecipe = pendingRecipe;
+            pendingRecipe = null;
+            mixTimer = 0f;
+            if (readyRecipe != null && inventory != null)
+            {
+                inventory.Clear();
+            }
+
+            state = readyRecipe != null
+                ? State.ReadyToShoot
+                : State.Empty;
+        }
+
+        private void TryShoot()
+        {
+            if (projectilePrefab == null ||
+                playerCamera == null ||
+                state == State.Mixing)
+            {
+                return;
+            }
+
+            bool hasRecipe = IsReady;
+            bool hasRawIngredient =
+                !hasRecipe &&
+                inventory != null &&
+                !inventory.IsEmpty;
             if (!hasRecipe && !hasRawIngredient)
+            {
+                return;
+            }
+
+            float shotCost = hasRecipe
+                ? iceCreamShotCost
+                : ingredientShotCost;
+            if (gunCharge < shotCost)
             {
                 return;
             }
@@ -128,7 +253,7 @@ namespace ScoopZ
                     playerCamera.transform.position +
                     playerCamera.transform.forward * 1.2f,
                     playerCamera.transform.rotation);
-            rawIngredient =
+            IngredientDefinition rawIngredient =
                 hasRecipe
                     ? null
                     : inventory.BaseIngredient ??
@@ -142,17 +267,34 @@ namespace ScoopZ
                 playerCamera.transform.forward,
                 rawIngredient);
 
-            inventory.Clear();
-            readyRecipe = null;
+            gunCharge = Mathf.Max(0f, gunCharge - shotCost);
+            if (hasRecipe)
+            {
+                readyRecipe = null;
+            }
+            else
+            {
+                inventory.Clear();
+            }
+
+            pendingRecipe = null;
             UpdateState();
         }
 
         private void UpdateState()
         {
-            readyRecipe = null;
+            if (readyRecipe != null)
+            {
+                pendingRecipe = null;
+                mixTimer = 0f;
+                state = State.ReadyToShoot;
+                return;
+            }
 
             if (inventory == null)
             {
+                pendingRecipe = null;
+                mixTimer = 0f;
                 state = State.Empty;
                 return;
             }
@@ -165,11 +307,31 @@ namespace ScoopZ
                 recipeBook.TryGetRecipe(
                     inventory.BaseIngredient,
                     inventory.Topping,
-                    out readyRecipe))
+                    out IceCreamRecipe recipe))
             {
-                state = State.ReadyToShoot;
+                if (mixDuration <= 0f)
+                {
+                    readyRecipe = recipe;
+                    pendingRecipe = null;
+                    inventory.Clear();
+                    state = State.ReadyToShoot;
+                    return;
+                }
+
+                if (state == State.Mixing && pendingRecipe == recipe)
+                {
+                    return;
+                }
+
+                pendingRecipe = recipe;
+                mixTimer = mixDuration;
+                state = State.Mixing;
+                return;
             }
-            else if (hasBase)
+
+            pendingRecipe = null;
+            mixTimer = 0f;
+            if (hasBase)
             {
                 state = State.HoldingBaseIngredient;
             }

@@ -16,6 +16,11 @@ namespace ScoopZ
         {
             order = default;
 
+            if (GameController.Instance != null)
+            {
+                return GameController.Instance.TryCreateOrder(out order);
+            }
+
             if (recipeBook == null ||
                 recipeBook.Recipes.Count == 0)
             {

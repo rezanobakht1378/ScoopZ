@@ -16,3 +16,4 @@ MonoBehaviour:
   displayName: Chocolate Ice Cream
   category: 0
   color: {r: 0.32, g: 0.12, b: 0.05, a: 1}
+  icon: {fileID: 2800000, guid: 19d4dc83484d4894abfd637c016ad759, type: 3}

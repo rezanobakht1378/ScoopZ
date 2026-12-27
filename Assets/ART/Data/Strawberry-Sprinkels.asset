@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d23ab2e8c178fe644afcd918363d13ae, type: 3}
+  m_Name: Strawberry-Sprinkels
+  m_EditorClassIdentifier: Assembly-CSharp::ScoopZ.IceCreamRecipe
+  recipeId: Strawberry-Sprinkels
+  displayName: Strawberry-Sprinkels
+  baseIngredient: {fileID: 11400000, guid: d02dacf045b896c43bcab389aac0a792, type: 2}
+  topping: {fileID: 11400000, guid: eede9f62475bcf14ab2539ed8f71ba40, type: 2}
+  icon: {fileID: 21300000, guid: bb500627e8042064a906afecbd1b528f, type: 2}

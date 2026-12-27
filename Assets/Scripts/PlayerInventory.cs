@@ -12,12 +12,26 @@ namespace ScoopZ
         public IngredientDefinition BaseIngredient => baseIngredient;
         public IngredientDefinition Topping => topping;
         public bool IsEmpty => baseIngredient == null && topping == null;
+        public bool HasBoth =>
+            baseIngredient != null && topping != null;
 
         public event Action InventoryChanged;
 
-        public bool TryAdd(IngredientDefinition ingredient)
+        public bool CanAdd(IngredientDefinition ingredient)
         {
             if (ingredient == null)
+            {
+                return false;
+            }
+
+            return ingredient.Category == IngredientCategory.Base
+                ? baseIngredient == null
+                : topping == null;
+        }
+
+        public bool TryAdd(IngredientDefinition ingredient)
+        {
+            if (!CanAdd(ingredient))
             {
                 return false;
             }

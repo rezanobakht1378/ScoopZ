@@ -9,9 +9,13 @@ namespace ScoopZ
         [SerializeField] private float fieldOfView = 60f;
         [SerializeField] private Vector3 eyePosition = new Vector3(0f, 1.6f, 0f);
         [SerializeField] private PlayerInputHandler inputHandler;
-        [SerializeField] private float rotationSpeed = 90f;
+        [SerializeField] private float yawSpeed = 90f;
+        [SerializeField] private float pitchSpeed = 90f;
+        [SerializeField] private float maxLookUp = 60f;
+        [SerializeField] private float maxLookDown = 60f;
 
         private Camera playerCamera;
+        private float pitchDegrees;
 
         public Camera PlayerCamera => playerCamera;
 
@@ -26,13 +30,34 @@ namespace ScoopZ
             float cameraFieldOfView,
             Vector3 cameraEyePosition,
             PlayerInputHandler handler,
-            float yawSpeed)
+            float lookYawSpeed,
+            float lookPitchSpeed,
+            float lookUpLimit,
+            float lookDownLimit)
         {
             fieldOfView = cameraFieldOfView;
             eyePosition = cameraEyePosition;
             inputHandler = handler;
-            rotationSpeed = yawSpeed;
+            ApplyLookSettings(
+                lookYawSpeed,
+                lookPitchSpeed,
+                lookUpLimit,
+                lookDownLimit);
             ApplyConfiguration();
+        }
+
+        public void ApplyLookSettings(
+            float lookYawSpeed,
+            float lookPitchSpeed,
+            float lookUpLimit,
+            float lookDownLimit)
+        {
+            yawSpeed = Mathf.Max(0f, lookYawSpeed);
+            pitchSpeed = Mathf.Max(0f, lookPitchSpeed);
+            maxLookUp = Mathf.Max(0f, lookUpLimit);
+            maxLookDown = Mathf.Max(0f, lookDownLimit);
+            pitchDegrees = ClampPitch(pitchDegrees);
+            ApplyPitch();
         }
 
         private void Awake()
@@ -59,9 +84,15 @@ namespace ScoopZ
             inputHandler.ReadInput();
             transform.parent.Rotate(
                 Vector3.up,
-                inputHandler.RotationAxis *
-                rotationSpeed *
+                inputHandler.Look.x *
+                yawSpeed *
                 Time.deltaTime);
+            pitchDegrees = ClampPitch(
+                pitchDegrees +
+                inputHandler.Look.y *
+                pitchSpeed *
+                Time.deltaTime);
+            ApplyPitch();
         }
 
         private void ApplyConfiguration()
@@ -77,8 +108,19 @@ namespace ScoopZ
             }
 
             transform.localPosition = eyePosition;
-            transform.localRotation = Quaternion.identity;
+            ApplyPitch();
             playerCamera.fieldOfView = fieldOfView;
+        }
+
+        private void ApplyPitch()
+        {
+            transform.localRotation =
+                Quaternion.Euler(-pitchDegrees, 0f, 0f);
+        }
+
+        private float ClampPitch(float pitch)
+        {
+            return Mathf.Clamp(pitch, -maxLookDown, maxLookUp);
         }
     }
 }

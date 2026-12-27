@@ -28,6 +28,11 @@ namespace ScoopZ
             pickupDistance = distance;
         }
 
+        public void ApplyPickupDistance(float distance)
+        {
+            pickupDistance = distance;
+        }
+
         private void Awake()
         {
             if (inputHandler == null)
@@ -85,6 +90,14 @@ namespace ScoopZ
                 IngredientPickup pickup =
                     collider.GetComponentInParent<IngredientPickup>();
                 if (pickup == null)
+                {
+                    continue;
+                }
+
+                IngredientIdentity identity =
+                    pickup.GetComponent<IngredientIdentity>();
+                if (identity == null ||
+                    !inventory.CanAdd(identity.Definition))
                 {
                     continue;
                 }

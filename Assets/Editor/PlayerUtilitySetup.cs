@@ -17,7 +17,8 @@ namespace ScoopZ.Editor
         [MenuItem("ScoopZ/Setup Player Utilities")]
         public static void Setup()
         {
-            if (EditorApplication.isPlaying)
+            if (EditorApplication.isPlaying ||
+                GameObject.Find("GameController") != null)
             {
                 return;
             }
@@ -33,11 +34,10 @@ namespace ScoopZ.Editor
                     pickup = UnityEngine.InputSystem.Key.E,
                     shoot = UnityEngine.InputSystem.Key.Space,
                     rotateLeft = UnityEngine.InputSystem.Key.Q,
-                    rotateRight = UnityEngine.InputSystem.Key.R,
-                    dash = UnityEngine.InputSystem.Key.LeftShift
+                    rotateRight = UnityEngine.InputSystem.Key.R
                 },
                 1,
-                new Rect(0.03f, 0.79f, 0.18f, 0.18f),
+                new Rect(0.02f, 0.03f, 0.18f, 0.22f),
                 new Rect(0f, 0f, 0.5f, 1f));
 
             ConfigurePlayer(
@@ -51,11 +51,10 @@ namespace ScoopZ.Editor
                     pickup = UnityEngine.InputSystem.Key.RightCtrl,
                     shoot = UnityEngine.InputSystem.Key.RightShift,
                     rotateLeft = UnityEngine.InputSystem.Key.Numpad4,
-                    rotateRight = UnityEngine.InputSystem.Key.Numpad6,
-                    dash = UnityEngine.InputSystem.Key.Numpad0
+                    rotateRight = UnityEngine.InputSystem.Key.Numpad6
                 },
                 2,
-                new Rect(0.53f, 0.79f, 0.18f, 0.18f),
+                new Rect(0.80f, 0.03f, 0.18f, 0.22f),
                 new Rect(0.5f, 0f, 0.5f, 1f));
 
             ConfigureTimer();
@@ -89,6 +88,7 @@ namespace ScoopZ.Editor
                     player.AddComponent<PlayerInputHandler>();
             }
             inputHandler.Configure(bindings);
+            inputHandler.ConfigurePlayerId(playerId);
 
             Camera playerCamera =
                 player.GetComponentInChildren<Camera>();
@@ -100,39 +100,11 @@ namespace ScoopZ.Editor
                     60f,
                     new Vector3(0f, 1.6f, 0f),
                     inputHandler,
-                    90f);
+                    90f,
+                    90f,
+                    60f,
+                    60f);
             }
-
-            string minimapName = $"{playerName} Minimap";
-            GameObject minimapObject =
-                GameObject.Find(minimapName);
-            if (minimapObject == null)
-            {
-                minimapObject = new GameObject(minimapName);
-            }
-
-            Camera minimapCamera =
-                minimapObject.GetComponent<Camera>();
-            if (minimapCamera != null)
-            {
-                UnityEngine.Object.DestroyImmediate(minimapCamera);
-            }
-
-            MinimapController minimapController =
-                minimapObject.GetComponent<MinimapController>();
-            if (minimapController == null)
-            {
-                minimapController =
-                    minimapObject.AddComponent<MinimapController>();
-            }
-
-            minimapController.Configure(
-                player.transform,
-                AssetDatabase.LoadAssetAtPath<Texture2D>(
-                    "Assets/ART/Textures/ArenaField.png"),
-                minimapRect,
-                GameObject.Find("Ingredient Spawner")
-                    ?.GetComponent<IngredientSpawner>());
 
             PlayerHudController hudController =
                 player.GetComponent<PlayerHudController>();

@@ -9,7 +9,7 @@ namespace ScoopZ
         [SerializeField] private PlayerInputHandler inputHandler;
         [SerializeField] private float movementSpeed = 5f;
         [SerializeField] private float gravityMultiplier = 2f;
-        [SerializeField] private float dashSpeedMultiplier = 2f;
+        [SerializeField] private float dashSpeedMultiplier = 6f;
         [SerializeField] private float dashDuration = 0.18f;
         [SerializeField] private float dashCooldown = 1.2f;
         [SerializeField] private int maxDashCharges = 3;
@@ -26,6 +26,8 @@ namespace ScoopZ
         public bool IsDashing => dashTimer > 0f;
         public bool IsHitDebuffed => hitDebuffTimer > 0f;
         public int PlayerId => playerId;
+        public int DashCharges => dashCharges;
+        public int MaxDashCharges => maxDashCharges;
         public float DashCharge01 =>
             maxDashCharges <= 0
                 ? 1f
@@ -46,6 +48,11 @@ namespace ScoopZ
         public void ConfigurePlayerId(int id)
         {
             playerId = id;
+        }
+
+        public void ApplyMoveSpeed(float speed)
+        {
+            movementSpeed = speed;
         }
 
         public void ApplyStun(float duration)
