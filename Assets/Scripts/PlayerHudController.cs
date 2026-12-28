@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -14,6 +15,7 @@ namespace ScoopZ
         [SerializeField] private int playerId = 1;
         [SerializeField] private float aimDistance = 12f;
         [SerializeField] private Text scoreText;
+        [SerializeField] private GameObject kingIndicator;
         [SerializeField] private RawImage[] dashImages;
         [SerializeField] private RawImage dirtyOverlay;
         [SerializeField] private RawImage aimReticle;
@@ -21,6 +23,9 @@ namespace ScoopZ
         [SerializeField] private Text pickupPrompt;
         [SerializeField] private RawImage baseItemSwatch;
         [SerializeField] private RawImage toppingItemSwatch;
+        [SerializeField] private SpriteRenderer worldSwatchIcon;
+        [SerializeField] private SpriteRenderer worldToppingIcon;
+        [SerializeField] private float worldIconPixelsPerUnit = 180f;
         [SerializeField] private Image fullIceCreamIcon;
         [SerializeField] private RawImage fullIceCreamBackground;
         [SerializeField] private SpriteSheetAnimator mixAnimator;
@@ -48,6 +53,8 @@ namespace ScoopZ
         private float displayedCharge01 = 1f;
         private int lastDashCharges = -1;
         private HudIconMotion[] dashMotions;
+        private readonly Dictionary<Texture2D, Sprite> worldIconSprites =
+            new Dictionary<Texture2D, Sprite>();
         private static readonly Color ChargeGreen =
             new Color(0.18f, 0.86f, 0.22f, 1f);
         private static readonly Color ChargeYellow =
@@ -171,15 +178,21 @@ namespace ScoopZ
                 scoreText.text = ScoreManager.GetScore(playerId).ToString();
             }
 
+            if (kingIndicator != null)
+            {
+                kingIndicator.SetActive(ScoreManager.HasLead(playerId));
+            }
+
             RefreshDash();
             RefreshGunHud();
+            RefreshWorldHeldIcons();
             RefreshReticle();
 
             if (dirtyOverlay != null)
             {
                 dirtyOverlay.enabled =
                     playerController != null &&
-                    playerController.IsHitDebuffed;
+                    playerController.ShowsDirtyOverlay;
             }
         }
 
@@ -301,6 +314,111 @@ namespace ScoopZ
                     ? 1f
                     : lastFrame / (float)mixAnimator.FrameCount;
             return weaponController.MixProgress01 >= lastFrameProgress;
+        }
+
+        private void LateUpdate()
+        {
+            FaceWorldHeldIcons();
+        }
+
+        private void RefreshWorldHeldIcons()
+        {
+            IngredientDefinition baseIngredient = null;
+            IngredientDefinition topping = null;
+            if (weaponController != null &&
+                weaponController.DisplayRecipe != null)
+            {
+                baseIngredient =
+                    weaponController.DisplayRecipe.BaseIngredient;
+                topping = weaponController.DisplayRecipe.Topping;
+            }
+            else if (inventory != null)
+            {
+                baseIngredient = inventory.BaseIngredient;
+                topping = inventory.Topping;
+            }
+
+            ApplyWorldHeldIcon(worldSwatchIcon, baseIngredient);
+            ApplyWorldHeldIcon(worldToppingIcon, topping);
+        }
+
+        private void ApplyWorldHeldIcon(
+            SpriteRenderer iconRenderer,
+            IngredientDefinition ingredient)
+        {
+            if (iconRenderer == null)
+            {
+                return;
+            }
+
+            Sprite sprite = GetWorldIconSprite(
+                ingredient == null ? null : ingredient.Icon);
+            iconRenderer.sprite = sprite;
+            iconRenderer.enabled = sprite != null;
+            iconRenderer.color = Color.white;
+        }
+
+        private Sprite GetWorldIconSprite(Texture2D texture)
+        {
+            if (texture == null)
+            {
+                return null;
+            }
+
+            if (worldIconSprites.TryGetValue(texture, out Sprite cached) &&
+                cached != null)
+            {
+                return cached;
+            }
+
+            Sprite sprite = Sprite.Create(
+                texture,
+                new Rect(0f, 0f, texture.width, texture.height),
+                new Vector2(0.5f, 0.5f),
+                Mathf.Max(1f, worldIconPixelsPerUnit));
+            worldIconSprites[texture] = sprite;
+            return sprite;
+        }
+
+        private void FaceWorldHeldIcons()
+        {
+            Camera facingCamera = GetOpponentCamera();
+            FaceWorldHeldIcon(worldSwatchIcon, facingCamera);
+            FaceWorldHeldIcon(worldToppingIcon, facingCamera);
+        }
+
+        private Camera GetOpponentCamera()
+        {
+            if (GameController.Instance == null)
+            {
+                return playerCamera;
+            }
+
+            PlayerController opponent =
+                GameController.Instance.GetPlayer(playerId == 1 ? 2 : 1);
+            if (opponent == null)
+            {
+                return playerCamera;
+            }
+
+            Camera opponentCamera =
+                opponent.GetComponentInChildren<Camera>();
+            return opponentCamera != null ? opponentCamera : playerCamera;
+        }
+
+        private static void FaceWorldHeldIcon(
+            SpriteRenderer iconRenderer,
+            Camera facingCamera)
+        {
+            if (iconRenderer == null ||
+                !iconRenderer.enabled ||
+                facingCamera == null)
+            {
+                return;
+            }
+
+            iconRenderer.transform.rotation =
+                facingCamera.transform.rotation;
         }
 
         private void ApplyIngredientIcon(
@@ -495,15 +613,8 @@ namespace ScoopZ
                 return;
             }
 
-            bool canCollect =
-                pickupController != null &&
-                pickupController.CanCollect;
-            pickupPrompt.enabled = canCollect;
-            if (canCollect)
-            {
-                pickupPrompt.text =
-                    $"Press {pickupController.PickupKeyName} to collect";
-            }
+            pickupPrompt.enabled = false;
+            pickupPrompt.text = string.Empty;
         }
 
         private void RefreshReticle()

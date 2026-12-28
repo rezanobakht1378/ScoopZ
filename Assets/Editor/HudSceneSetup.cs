@@ -75,7 +75,11 @@ namespace ScoopZ.Editor
             if (root == null)
             {
                 root = new GameObject("Minimap Field Points");
-                GameObject field = GameObject.Find("ScoopZ Field V2");
+                GameObject field = GameObject.Find("ScoopZ Field V3");
+                if (field == null)
+                {
+                    field = GameObject.Find("ScoopZ Field V2");
+                }
                 if (field != null)
                 {
                     root.transform.SetParent(field.transform, false);
@@ -169,14 +173,14 @@ namespace ScoopZ.Editor
             RawImage timerFrame = EnsureRawImage(
                 canvas,
                 "Match Timer Text",
-                LoadTexture("Assets/ART/Textures/Timer.png"),
+                LoadTexture("Assets/ART/Textures/Timer v2.jpeg"),
                 new Vector2(0.5f, 0.5f),
                 new Vector2(0.5f, 0.5f),
                 new Vector2(0f, 451f),
                 new Vector2(200f, 200f));
             AttachSpriteSheet(
                 timerFrame,
-                "Assets/ART/Textures/Timer.png");
+                "Assets/ART/Textures/Timer v2.jpeg");
 
             Text timerText = EnsureText(
                 timerFrame.transform,

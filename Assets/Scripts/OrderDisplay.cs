@@ -9,27 +9,43 @@ namespace ScoopZ
             new Vector3(0f, 2.2f, 0f);
         [SerializeField] private float indicatorSize = 0.35f;
         [SerializeField] private float iconSize = 0.85f;
+        [SerializeField] private float bobAmplitude = 0.08f;
+        [SerializeField] private float bobSpeed = 1.6f;
+        [SerializeField] private float rotateSpeed = 35f;
 
         private SpriteRenderer iconRenderer;
+        private GameObject recipeVisual;
 
         public void Show(CustomerOrder order)
         {
-            EnsureVisuals();
-
-            if (!order.IsValid || order.Recipe.Icon == null)
+            Hide();
+            if (!order.IsValid)
             {
-                iconRenderer.enabled = false;
-                iconRenderer.sprite = null;
                 return;
             }
 
-            iconRenderer.sprite = order.Recipe.Icon;
-            iconRenderer.enabled = true;
-            FitIcon();
+            GameObject prefab =
+                GameController.Instance == null
+                    ? null
+                    : GameController.Instance.GetRecipeDisplayPrefab(
+                        order.Recipe);
+            if (prefab != null)
+            {
+                ShowPrefab(prefab);
+                return;
+            }
+
+            ShowSprite(order.Recipe.Icon);
         }
 
         public void Hide()
         {
+            if (recipeVisual != null)
+            {
+                Destroy(recipeVisual);
+                recipeVisual = null;
+            }
+
             if (iconRenderer != null)
             {
                 iconRenderer.enabled = false;
@@ -39,7 +55,9 @@ namespace ScoopZ
 
         private void LateUpdate()
         {
-            if (iconRenderer == null || !iconRenderer.enabled)
+            if (recipeVisual != null ||
+                iconRenderer == null ||
+                !iconRenderer.enabled)
             {
                 return;
             }
@@ -60,6 +78,37 @@ namespace ScoopZ
 
             iconRenderer.transform.rotation =
                 Quaternion.LookRotation(-toCamera.normalized, Vector3.up);
+        }
+
+        private void ShowPrefab(GameObject prefab)
+        {
+            recipeVisual = Instantiate(prefab, transform);
+            recipeVisual.name = "Order Prefab";
+            recipeVisual.transform.localPosition = displayOffset;
+            recipeVisual.transform.localRotation = Quaternion.identity;
+            OrderDisplayMotion motion =
+                recipeVisual.GetComponent<OrderDisplayMotion>();
+            if (motion == null)
+            {
+                motion = recipeVisual.AddComponent<OrderDisplayMotion>();
+            }
+
+            motion.Configure(bobAmplitude, bobSpeed, rotateSpeed);
+        }
+
+        private void ShowSprite(Sprite icon)
+        {
+            EnsureVisuals();
+            if (icon == null)
+            {
+                iconRenderer.enabled = false;
+                iconRenderer.sprite = null;
+                return;
+            }
+
+            iconRenderer.sprite = icon;
+            iconRenderer.enabled = true;
+            FitIcon();
         }
 
         private void EnsureVisuals()

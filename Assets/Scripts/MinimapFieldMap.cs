@@ -19,6 +19,15 @@ namespace ScoopZ
             float worldY,
             out Vector3 point)
         {
+            return TryGetRandomPoint(areaScale, 0f, worldY, out point);
+        }
+
+        public bool TryGetRandomPoint(
+            float areaScale,
+            float minimumRadiusScale,
+            float worldY,
+            out Vector3 point)
+        {
             point = Vector3.zero;
             if (!TryGetCenter(out Vector2 center))
             {
@@ -26,6 +35,7 @@ namespace ScoopZ
             }
 
             float scale = Mathf.Clamp(areaScale, 0.1f, 1f);
+            float innerScale = Mathf.Clamp(minimumRadiusScale, 0f, scale);
             for (int attempt = 0; attempt < 24; attempt++)
             {
                 float angle = Random.Range(0f, Mathf.PI * 2f);
@@ -34,8 +44,12 @@ namespace ScoopZ
                     continue;
                 }
 
-                float radius =
-                    Mathf.Sqrt(Random.value) * edgeRadius * scale;
+                float innerRadius = edgeRadius * innerScale;
+                float outerRadius = edgeRadius * scale;
+                float radius = Mathf.Lerp(
+                    innerRadius,
+                    outerRadius,
+                    Mathf.Sqrt(Random.value));
                 point = new Vector3(
                     center.x + Mathf.Sin(angle) * radius,
                     worldY,

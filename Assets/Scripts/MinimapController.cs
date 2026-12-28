@@ -86,7 +86,6 @@ namespace ScoopZ
             RotateMinimap();
             UpdateMarkers();
             KeepMarkersUpright();
-            UpdateNorthPole();
         }
 
         private void UpdateMarkers()
@@ -269,26 +268,6 @@ namespace ScoopZ
                     markers[i].rectTransform.localEulerAngles = upright;
                 }
             }
-        }
-
-        private void UpdateNorthPole()
-        {
-            if (northPole == null || mapArea == null || target == null)
-            {
-                return;
-            }
-
-            if (northPole.parent != mapArea)
-            {
-                northPole.SetParent(mapArea, false);
-            }
-
-            float radius =
-                Mathf.Min(mapArea.rect.width, mapArea.rect.height) * 0.5f -
-                Mathf.Min(northPole.rect.width, northPole.rect.height) * 0.42f;
-            northPole.anchoredPosition = new Vector2(0f, radius);
-            northPole.localEulerAngles =
-                new Vector3(0f, 0f, target.eulerAngles.y);
         }
 
         private static void ApplyMarkerVisual(

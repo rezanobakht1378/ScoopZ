@@ -189,20 +189,27 @@ namespace ScoopZ
             keyed.hideFlags = HideFlags.HideAndDontSave;
 
             Color32[] pixels = source.GetPixels32();
+            Color32 key = pixels.Length > 0
+                ? pixels[0]
+                : new Color32(0, 0, 0, 255);
             int threshold = Mathf.Clamp(blackKeyThreshold, 0, 255);
             int fadeEnd = Mathf.Min(255, threshold + 12);
             for (int i = 0; i < pixels.Length; i++)
             {
                 Color32 pixel = pixels[i];
-                int maxChannel = Mathf.Max(pixel.r, Mathf.Max(pixel.g, pixel.b));
-                if (maxChannel <= threshold)
+                int distance = Mathf.Max(
+                    Mathf.Abs(pixel.r - key.r),
+                    Mathf.Max(
+                        Mathf.Abs(pixel.g - key.g),
+                        Mathf.Abs(pixel.b - key.b)));
+                if (distance <= threshold)
                 {
                     pixel.a = 0;
                 }
-                else if (maxChannel < fadeEnd)
+                else if (distance < fadeEnd)
                 {
                     float fade =
-                        (maxChannel - threshold) / (float)(fadeEnd - threshold);
+                        (distance - threshold) / (float)(fadeEnd - threshold);
                     pixel.a = (byte)Mathf.RoundToInt(pixel.a * fade);
                 }
 
