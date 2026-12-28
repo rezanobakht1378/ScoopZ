@@ -14,6 +14,9 @@ namespace ScoopZ
         [SerializeField] private float dashCooldown = 1.2f;
         [SerializeField] private int maxDashCharges = 3;
         [SerializeField] private int playerId = 1;
+        [SerializeField] private MinimapFieldMap fieldMap;
+        [SerializeField] private Vector2 arenaMin = new Vector2(-18f, -18f);
+        [SerializeField] private Vector2 arenaMax = new Vector2(18f, 18f);
 
         private CharacterController characterController;
         private float verticalVelocity;
@@ -25,6 +28,9 @@ namespace ScoopZ
 
         public bool IsDashing => dashTimer > 0f;
         public bool IsHitDebuffed => hitDebuffTimer > 0f;
+        public bool IsStunned => stunTimer > 0f;
+        public bool ShowsDirtyOverlay =>
+            hitDebuffTimer > 0f || stunTimer > 0f;
         public int PlayerId => playerId;
         public int DashCharges => dashCharges;
         public int MaxDashCharges => maxDashCharges;
@@ -48,6 +54,16 @@ namespace ScoopZ
         public void ConfigurePlayerId(int id)
         {
             playerId = id;
+        }
+
+        public void ConfigureArena(
+            MinimapFieldMap map,
+            Vector2 minimum,
+            Vector2 maximum)
+        {
+            fieldMap = map;
+            arenaMin = minimum;
+            arenaMax = maximum;
         }
 
         public void ApplyMoveSpeed(float speed)
@@ -93,6 +109,7 @@ namespace ScoopZ
 
             if (inputHandler.DashPressed &&
                 dashCharges > 0 &&
+                stunTimer <= 0f &&
                 inputHandler.Movement.sqrMagnitude > 0.01f)
             {
                 dashTimer = dashDuration;
@@ -138,6 +155,32 @@ namespace ScoopZ
             verticalVelocity += Physics.gravity.y * gravityMultiplier * Time.deltaTime;
             Vector3 velocity = horizontalVelocity + Vector3.up * verticalVelocity;
             characterController.Move(velocity * Time.deltaTime);
+            KeepInsideArena();
+        }
+
+        private void KeepInsideArena()
+        {
+            Vector3 position = transform.position;
+            Vector3 clamped = position;
+            if (fieldMap != null &&
+                fieldMap.TryClampToArea(position, 1f, out Vector3 fieldClamped))
+            {
+                clamped = fieldClamped;
+            }
+            else
+            {
+                clamped.x = Mathf.Clamp(position.x, arenaMin.x, arenaMax.x);
+                clamped.z = Mathf.Clamp(position.z, arenaMin.y, arenaMax.y);
+            }
+
+            Vector3 correction = clamped - position;
+            correction.y = 0f;
+            if (correction.sqrMagnitude <= 0.000001f)
+            {
+                return;
+            }
+
+            characterController.Move(correction);
         }
     }
 }

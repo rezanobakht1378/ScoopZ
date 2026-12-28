@@ -25,18 +25,11 @@ namespace ScoopZ
         [SerializeField] private KeyboardKeyBindings keyBindings;
         [SerializeField] private int playerId = 1;
         [SerializeField] private float stickDeadzone = 0.2f;
-        [SerializeField] private bool logControllerInput = true;
-        [SerializeField] private float controllerLogInterval = 0.25f;
 
         private int lastReadFrame = -1;
         private Vector2 lookRest;
         private bool lookRestCaptured;
         private bool lookUsesCentered01;
-        private bool loggedDeviceList;
-        private string lastLoggedDeviceName;
-        private string lastLookDirection;
-        private float nextControllerLogTime;
-        private Vector2 lastRawLook;
 
         public Vector2 Movement { get; private set; }
         public Vector2 Look { get; private set; }
@@ -105,7 +98,6 @@ namespace ScoopZ
             Look = Vector2.ClampMagnitude(
                 new Vector2(yaw, pitch),
                 1f);
-            LogControllerState();
         }
 
         private void ReadKeyboard(
@@ -146,7 +138,6 @@ namespace ScoopZ
             InputDevice device = GetControllerDevice(slot);
             if (device == null)
             {
-                lastRawLook = Vector2.zero;
                 return;
             }
 
@@ -159,7 +150,6 @@ namespace ScoopZ
                     rawLook = ReadDeviceLook(gamepad);
                 }
 
-                lastRawLook = rawLook;
                 Vector2 gamepadLook =
                     ApplyDeadzone(NormalizeLook(rawLook));
 
@@ -168,7 +158,9 @@ namespace ScoopZ
                 yaw += gamepadLook.x;
                 pitch += gamepadLook.y;
                 PickupPressed |= gamepad.buttonSouth.wasPressedThisFrame;
-                ShootPressed |= gamepad.buttonEast.wasPressedThisFrame;
+                ShootPressed |=
+                    gamepad.buttonEast.wasPressedThisFrame ||
+                    gamepad.buttonWest.wasPressedThisFrame;
                 DashPressed |= gamepad.rightShoulder.wasPressedThisFrame;
                 return;
             }
@@ -183,14 +175,11 @@ namespace ScoopZ
             vertical += stick.y;
 
             Vector2 joystickLook = ReadJoystickLook(joystick);
-            lastRawLook = joystickLook;
             yaw += joystickLook.x;
             pitch += joystickLook.y;
 
             PickupPressed |= WasPressed(FindButton(joystick, "button2"));
-            ShootPressed |=
-                WasPressed(joystick.trigger) ||
-                WasPressed(FindButton(joystick, "button1"));
+            ShootPressed |= WasJoystickShootPressed(joystick);
             DashPressed |= WasJoystickDashPressed(joystick);
         }
 
@@ -489,221 +478,14 @@ namespace ScoopZ
             return null;
         }
 
-        private void LogControllerState()
+        private static bool WasJoystickShootPressed(Joystick joystick)
         {
-            if (!logControllerInput)
-            {
-                return;
-            }
-
-            if (!loggedDeviceList)
-            {
-                loggedDeviceList = true;
-                LogConnectedDevices();
-            }
-
-            int slot = Mathf.Max(0, playerId - 1);
-            InputDevice device = GetControllerDevice(slot);
-            string deviceName = device == null
-                ? "none"
-                : device.displayName + " [" + device.GetType().Name + "]";
-            if (deviceName != lastLoggedDeviceName)
-            {
-                lastLoggedDeviceName = deviceName;
-                Debug.Log(
-                    "Player " + playerId +
-                    " controller: " + deviceName,
-                    this);
-                if (device != null)
-                {
-                    LogLookControls(device);
-                }
-            }
-
-            string direction = DescribeLook(Look);
-            bool lookActive = Look.sqrMagnitude > 0.0001f ||
-                lastRawLook.sqrMagnitude > 0.0001f;
-            if (!lookActive)
-            {
-                lastLookDirection = "idle";
-                return;
-            }
-
-            bool directionChanged = direction != lastLookDirection;
-            if (!directionChanged && Time.unscaledTime < nextControllerLogTime)
-            {
-                return;
-            }
-
-            lastLookDirection = direction;
-            nextControllerLogTime =
-                Time.unscaledTime + Mathf.Max(0.1f, controllerLogInterval);
-            InputDevice lookDevice = GetControllerDevice(slot);
-            string axisDump = lookDevice is Joystick joystick
-                ? DumpActiveAxes(joystick)
-                : "";
-            Debug.Log(
-                "Player " + playerId +
-                " look " + direction +
-                " | used X=" + Look.x.ToString("0.00") +
-                " Y=" + Look.y.ToString("0.00") +
-                " | left " + (Look.x < -0.01f ? "YES" : "NO") +
-                " down " + (Look.y < -0.01f ? "YES" : "NO") +
-                " | " + axisDump,
-                this);
-        }
-
-        private static string DumpActiveAxes(Joystick joystick)
-        {
-            string text = "";
-            foreach (InputControl control in joystick.allControls)
-            {
-                if (control is ButtonControl ||
-                    control is not AxisControl axis ||
-                    axis.synthetic ||
-                    IsMoveOrHatAxis(joystick, axis))
-                {
-                    continue;
-                }
-
-                float value = axis.ReadValue();
-                float raw = axis.ReadUnprocessedValue();
-                bool isLookAxis =
-                    axis.name == "z" ||
-                    axis.name == "rz";
-                if (!isLookAxis &&
-                    Mathf.Abs(value) <= 0.05f &&
-                    Mathf.Abs(raw) <= 0.05f)
-                {
-                    continue;
-                }
-
-                text += axis.name +
-                    "=" + value.ToString("0.00") +
-                    "/" + raw.ToString("0.00") +
-                    " ";
-            }
-
-            return text.Length == 0 ? "no extra axes" : text;
-        }
-
-        private static string DescribeAxis(
-            InputDevice device,
-            string axisName)
-        {
-            AxisControl axis = FindAxis(device, axisName);
-            if (axis == null)
-            {
-                return axisName + " missing";
-            }
-
-            return axisName +
-                " value=" + axis.ReadValue().ToString("0.00") +
-                " raw=" + axis.ReadUnprocessedValue().ToString("0.00");
-        }
-
-        private static void LogConnectedDevices()
-        {
-            Debug.Log("Connected Gamepads: " + Gamepad.all.Count);
-            int joystickCount = 0;
-            for (int i = 0; i < InputSystem.devices.Count; i++)
-            {
-                InputDevice device = InputSystem.devices[i];
-                if (device is Gamepad)
-                {
-                    Debug.Log(
-                        "Gamepad: " + device.displayName +
-                        " layout=" + device.layout);
-                    continue;
-                }
-
-                if (device is Joystick)
-                {
-                    joystickCount++;
-                    Debug.Log(
-                        "Joystick: " + device.displayName +
-                        " layout=" + device.layout);
-                }
-            }
-
-            Debug.Log("Connected Joysticks: " + joystickCount);
-        }
-
-        private static void LogLookControls(InputDevice device)
-        {
-            LogNamedLook(device, "rightStick");
-            LogNamedAxis(device, "rx");
-            LogNamedAxis(device, "ry");
-            LogNamedAxis(device, "z");
-            LogNamedAxis(device, "rz");
-        }
-
-        private static void LogNamedLook(InputDevice device, string stickName)
-        {
-            StickControl stick =
-                device.TryGetChildControl<StickControl>(stickName);
-            if (stick == null)
-            {
-                Debug.Log(device.displayName + " has no " + stickName);
-                return;
-            }
-
-            Vector2 value = stick.ReadValue();
-            Debug.Log(
-                device.displayName + " " + stickName +
-                " X=" + value.x.ToString("0.00") +
-                " Y=" + value.y.ToString("0.00"));
-        }
-
-        private static void LogNamedAxis(InputDevice device, string axisName)
-        {
-            AxisControl axis =
-                device.TryGetChildControl<AxisControl>(axisName);
-            if (axis == null)
-            {
-                Debug.Log(device.displayName + " has no " + axisName);
-                return;
-            }
-
-            Debug.Log(
-                device.displayName + " " + axisName +
-                "=" + axis.ReadValue().ToString("0.00") +
-                " raw=" + axis.ReadUnprocessedValue().ToString("0.00"));
-        }
-
-        private static string DescribeLook(Vector2 look)
-        {
-            if (look.sqrMagnitude <= 0.0001f)
-            {
-                return "idle";
-            }
-
-            string horizontal = look.x > 0.01f
-                ? "RIGHT"
-                : look.x < -0.01f
-                    ? "LEFT"
-                    : "";
-            string vertical = look.y > 0.01f
-                ? "UP"
-                : look.y < -0.01f
-                    ? "DOWN"
-                    : "";
-            if (horizontal.Length > 0 && vertical.Length > 0)
-            {
-                return horizontal + "+" + vertical;
-            }
-
-            if (horizontal.Length > 0)
-            {
-                return horizontal;
-            }
-
-            if (vertical.Length > 0)
-            {
-                return vertical;
-            }
-
-            return "idle";
+            return
+                WasPressed(joystick.trigger) ||
+                WasPressed(FindButton(joystick, "button1")) ||
+                WasPressed(FindButton(joystick, "button3")) ||
+                WasPressed(FindButton(joystick, "x")) ||
+                WasPressed(FindButton(joystick, "buttonWest"));
         }
 
         private static bool WasJoystickDashPressed(Joystick joystick)

@@ -17,21 +17,31 @@ namespace ScoopZ
             OrderCompleted,
             OrderFailed,
             LeavingArena,
-            RespondingToOtherPlayer
+            RespondingToOtherPlayer,
+            Celebrating,
+            PanAttacking
         }
 
         [SerializeField] private float movementSpeed = 1.5f;
         [SerializeField] private float arrivalDistance = 0.35f;
-        [SerializeField] private float minDestinationDistance = 2f;
+        [SerializeField] private float minDestinationDistance = 6f;
+        [SerializeField] private float customerSeparation = 4f;
+        [SerializeField] private float wanderInnerScale = 0.4f;
         [SerializeField] private Vector2 arenaMin = new Vector2(-18f, -18f);
         [SerializeField] private Vector2 arenaMax = new Vector2(18f, 18f);
         [SerializeField] private Transform baseMesh;
         [SerializeField] private AnimationClip walkClip;
         [SerializeField] private RuntimeAnimatorController walkController;
+        [SerializeField] private AnimationClip[] danceClips;
+        [SerializeField] private AnimationClip panAttackClip;
+        [SerializeField] private float orbitRadius = 3f;
+        [SerializeField] private float fallbackDanceDuration = 2f;
+        [SerializeField] private float fallbackPanAttackDuration = 1.87f;
         [SerializeField] private float turnSpeed = 8f;
         [SerializeField] private MinimapFieldMap fieldMap;
-        [SerializeField] private float fieldAreaScale = 0.8f;
+        [SerializeField] private float fieldAreaScale = 1f;
         [SerializeField] private ArenaGround arenaGround;
+        [SerializeField] private CustomerSpawner customerSpawner;
 
         private int customerId;
         private State state;
@@ -48,6 +58,13 @@ namespace ScoopZ
         private Light angryLight;
         private float angryPulse;
         private GameObject characterVisual;
+        private GameObject configuredCharacterPrefab;
+        private CharacterClipPlayer clipPlayer;
+        private Animator characterAnimator;
+        private float actionEndTime;
+        private float orbitAngle;
+        private int rejectShooterPlayerId;
+        private string currentActionState;
 
         public int CustomerId => customerId;
         public State CurrentState => state;
@@ -65,6 +82,13 @@ namespace ScoopZ
                 return;
             }
 
+            if (configuredCharacterPrefab == characterPrefab &&
+                characterVisual != null)
+            {
+                PlayWalkAnimation();
+                return;
+            }
+
             if (characterVisual != null)
             {
                 characterVisual.SetActive(false);
@@ -78,6 +102,9 @@ namespace ScoopZ
                 baseMesh = null;
             }
 
+            configuredCharacterPrefab = characterPrefab;
+            characterAnimator = null;
+            clipPlayer = null;
             characterVisual =
                 Instantiate(characterPrefab);
             characterVisual.name = "Character Visual";
@@ -104,8 +131,17 @@ namespace ScoopZ
             MinimapFieldMap map,
             float areaScale)
         {
+            ConfigureField(map, areaScale, customerSpawner);
+        }
+
+        public void ConfigureField(
+            MinimapFieldMap map,
+            float areaScale,
+            CustomerSpawner spawner)
+        {
             fieldMap = map;
             fieldAreaScale = Mathf.Clamp(areaScale, 0.1f, 1f);
+            customerSpawner = spawner;
         }
 
         public void ConfigureGround(ArenaGround ground)
@@ -114,39 +150,101 @@ namespace ScoopZ
             SnapToGround();
         }
 
+        public void PrepareForPool()
+        {
+            isInitialized = false;
+            currentOrder = default;
+            responseTarget = null;
+            responseTargetPlayerId = 0;
+            rejectShooterPlayerId = 0;
+            actionEndTime = 0f;
+            HideOrderDisplay();
+            HideAngryEffect();
+            PlayWalkAnimation();
+            state = State.Spawning;
+        }
+
         private void PlayWalkAnimation()
+        {
+            currentActionState = "Walking";
+            PlayAnimatorState("Walking");
+        }
+
+        private void PlayAnimatorState(string stateName)
+        {
+            Animator animator = GetCharacterAnimator();
+            if (animator == null || string.IsNullOrEmpty(stateName))
+            {
+                return;
+            }
+
+            StopClipPlayer();
+            if (walkController != null)
+            {
+                animator.runtimeAnimatorController = walkController;
+            }
+
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            animator.enabled = true;
+            animator.Play(stateName, 0, 0f);
+            animator.Update(0f);
+            KeepVisualPlanted();
+        }
+
+        private Animator GetCharacterAnimator()
+        {
+            if (characterVisual == null)
+            {
+                return null;
+            }
+
+            if (characterAnimator == null ||
+                (characterAnimator.gameObject != characterVisual &&
+                 !characterAnimator.transform.IsChildOf(
+                     characterVisual.transform)))
+            {
+                characterAnimator =
+                    characterVisual.GetComponent<Animator>();
+                if (characterAnimator == null)
+                {
+                    characterAnimator =
+                        characterVisual.GetComponentInChildren<Animator>(true);
+                }
+            }
+
+            return characterAnimator;
+        }
+
+        private void StopClipPlayer()
         {
             if (characterVisual == null)
             {
                 return;
             }
 
-            Animator[] animators =
-                characterVisual.GetComponentsInChildren<Animator>(true);
-            for (int i = 0; i < animators.Length; i++)
+            if (clipPlayer == null ||
+                clipPlayer.gameObject != characterVisual)
             {
-                animators[i].runtimeAnimatorController = null;
-                animators[i].applyRootMotion = false;
+                clipPlayer =
+                    characterVisual.GetComponent<CharacterClipPlayer>();
             }
 
-            CharacterClipPlayer player =
-                characterVisual.GetComponent<CharacterClipPlayer>();
-            if (player == null)
+            if (clipPlayer != null)
             {
-                player =
-                    characterVisual.AddComponent<CharacterClipPlayer>();
+                clipPlayer.enabled = false;
             }
+        }
 
-            if (walkClip != null)
+        private void KeepVisualPlanted()
+        {
+            if (characterVisual == null)
             {
-                player.Play(walkClip);
                 return;
             }
 
-            if (walkController != null)
-            {
-                player.PlayController(walkController);
-            }
+            characterVisual.transform.localPosition = Vector3.zero;
+            characterVisual.transform.localRotation = Quaternion.identity;
         }
 
         private void DisableNestedCustomerLogic()
@@ -190,7 +288,13 @@ namespace ScoopZ
             arenaMax = maximumBounds;
             state = State.Spawning;
             isInitialized = true;
+            currentOrder = default;
+            responseTarget = null;
+            responseTargetPlayerId = 0;
+            rejectShooterPlayerId = 0;
+            actionEndTime = 0f;
             HideAngryEffect();
+            HideOrderDisplay();
             ChooseDestination();
         }
 
@@ -204,14 +308,17 @@ namespace ScoopZ
                 return;
             }
 
-            state = State.EnteringArena;
+            state = currentOrder.IsValid
+                ? State.OrderAssigned
+                : State.EnteringArena;
             HideAngryEffect();
             ChooseDestination();
         }
 
         public void AssignOrder()
         {
-            if (state != State.WaitingForOrder &&
+            if (state != State.Spawning &&
+                state != State.WaitingForOrder &&
                 state != State.EnteringArena)
             {
                 return;
@@ -243,27 +350,40 @@ namespace ScoopZ
 
         public void CompleteOrder()
         {
-            if (state != State.OrderAssigned &&
-                state != State.RespondingToOtherPlayer)
+            if (!CanResolveOrder())
             {
                 return;
             }
 
-            state = State.OrderCompleted;
+            state = State.Celebrating;
             HideAngryEffect();
             HideOrderDisplay();
+            BeginCelebration();
         }
 
         public void FailOrder()
         {
-            if (state != State.OrderAssigned &&
-                state != State.RespondingToOtherPlayer)
+            if (!CanResolveOrder())
             {
                 return;
             }
 
             state = State.OrderFailed;
             ShowAngryEffect();
+        }
+
+        public void RejectDelivery(int shooterPlayerId, bool disgusted)
+        {
+            if (!CanResolveOrder())
+            {
+                return;
+            }
+
+            rejectShooterPlayerId = shooterPlayerId;
+            state = State.PanAttacking;
+            HideAngryEffect();
+            ShowCurrentOrder();
+            BeginPanAttack();
         }
 
         public void BeginResponse(
@@ -290,8 +410,7 @@ namespace ScoopZ
         public bool CanRespond(int playerId)
         {
             return state == State.RespondingToOtherPlayer &&
-                   responseTargetPlayerId == playerId &&
-                   Time.time < responseDeadline;
+                   currentOrder.IsValid;
         }
 
         public event Action<CustomerController, int> ResponseTimedOut;
@@ -317,10 +436,18 @@ namespace ScoopZ
             }
             else
             {
-                FailOrder();
+                RejectDelivery(playerId, false);
             }
 
             return true;
+        }
+
+        private bool CanResolveOrder()
+        {
+            return state == State.OrderAssigned ||
+                   state == State.RespondingToOtherPlayer ||
+                   state == State.WaitingForOrder ||
+                   state == State.EnteringArena;
         }
 
         private void Update()
@@ -331,11 +458,44 @@ namespace ScoopZ
             }
 
             UpdateAngryEffect();
+            KeepVisualPlanted();
             SnapToGround();
 
+            if (state == State.Celebrating)
+            {
+                if (ActionFinished())
+                {
+                    PlayWalkAnimation();
+                    BeginLeaving();
+                }
+
+                return;
+            }
+
+            if (state == State.PanAttacking)
+            {
+                if (ActionFinished())
+                {
+                    PlayWalkAnimation();
+                    BeginOrbitOtherPlayer();
+                }
+
+                return;
+            }
+
+            if (state == State.LeavingArena)
+            {
+                MoveTowardDestination();
+                if (ReachedDestination())
+                {
+                    FinishLeaving();
+                }
+
+                return;
+            }
+
             if (state == State.OrderCompleted ||
-                state == State.OrderFailed ||
-                state == State.LeavingArena)
+                state == State.OrderFailed)
             {
                 MoveTowardDestination();
                 return;
@@ -343,7 +503,8 @@ namespace ScoopZ
 
             if (state == State.RespondingToOtherPlayer)
             {
-                if (Time.time >= responseDeadline &&
+                if (responseDeadline > 0f &&
+                    Time.time >= responseDeadline &&
                     !responseTimedOut)
                 {
                     responseTimedOut = true;
@@ -359,11 +520,7 @@ namespace ScoopZ
                     return;
                 }
 
-                if (ReachedDestination())
-                {
-                    ChooseResponseDestination();
-                }
-
+                UpdateOrbitDestination();
                 MoveTowardDestination();
                 return;
             }
@@ -373,7 +530,9 @@ namespace ScoopZ
                 MoveTowardDestination();
                 if (ReachedDestination())
                 {
-                    state = State.WaitingForOrder;
+                    state = currentOrder.IsValid
+                        ? State.OrderAssigned
+                        : State.WaitingForOrder;
                 }
 
                 return;
@@ -418,6 +577,17 @@ namespace ScoopZ
             SnapToGround();
         }
 
+        private void LateUpdate()
+        {
+            if (!isInitialized)
+            {
+                return;
+            }
+
+            KeepVisualPlanted();
+            SnapToGround();
+        }
+
         private void SnapToGround()
         {
             if (arenaGround == null)
@@ -439,6 +609,21 @@ namespace ScoopZ
         {
             EnsureAngryEffect();
             angryEffect.SetActive(true);
+        }
+
+        private void ShowCurrentOrder()
+        {
+            if (!currentOrder.IsValid)
+            {
+                return;
+            }
+
+            OrderDisplay display =
+                GetComponentInChildren<OrderDisplay>();
+            if (display != null)
+            {
+                display.Show(currentOrder);
+            }
         }
 
         private void HideOrderDisplay()
@@ -519,36 +704,54 @@ namespace ScoopZ
 
         private void ChooseDestination()
         {
-            Vector3 candidate;
+            Vector3 candidate = transform.position;
+            Vector3 bestCandidate = candidate;
+            float bestScore = float.MinValue;
             int attempts = 0;
 
             do
             {
                 candidate = PickWanderPoint();
+                float travel = Vector3.Distance(candidate, transform.position);
+                float separation = GetNearestCustomerDistance(candidate);
+                float score = travel + separation;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestCandidate = candidate;
+                }
+
                 attempts++;
             }
-            while (Vector3.Distance(candidate, transform.position) <
-                   minDestinationDistance &&
-                   attempts < 20);
+            while ((Vector3.Distance(candidate, transform.position) <
+                    minDestinationDistance ||
+                    GetNearestCustomerDistance(candidate) < customerSeparation) &&
+                   attempts < 24);
 
-            destination = candidate;
+            destination = attempts >= 24 ? bestCandidate : candidate;
             nextDestinationTime = Time.time +
                 UnityEngine.Random.Range(3f, 6f);
         }
 
         private void ChooseResponseDestination()
         {
+            UpdateOrbitDestination();
+        }
+
+        private void UpdateOrbitDestination()
+        {
             if (responseTarget == null)
             {
                 return;
             }
 
-            Vector2 offset =
-                UnityEngine.Random.insideUnitCircle * 2.5f;
+            float radius = Mathf.Max(0.5f, orbitRadius);
+            orbitAngle += (movementSpeed / radius) * Time.deltaTime;
+            Vector3 center = responseTarget.position;
             destination = ClampToCustomerArea(new Vector3(
-                responseTarget.position.x + offset.x,
+                center.x + Mathf.Cos(orbitAngle) * radius,
                 transform.position.y,
-                responseTarget.position.z + offset.y));
+                center.z + Mathf.Sin(orbitAngle) * radius));
         }
 
         private Vector3 PickWanderPoint()
@@ -556,6 +759,7 @@ namespace ScoopZ
             if (fieldMap != null &&
                 fieldMap.TryGetRandomPoint(
                     fieldAreaScale,
+                    wanderInnerScale,
                     transform.position.y,
                     out Vector3 fieldPoint))
             {
@@ -566,6 +770,31 @@ namespace ScoopZ
                 UnityEngine.Random.Range(arenaMin.x, arenaMax.x),
                 transform.position.y,
                 UnityEngine.Random.Range(arenaMin.y, arenaMax.y));
+        }
+
+        private float GetNearestCustomerDistance(Vector3 point)
+        {
+            if (customerSpawner == null)
+            {
+                return customerSeparation;
+            }
+
+            float nearest = float.MaxValue;
+            foreach (CustomerController customer in customerSpawner.ActiveCustomers)
+            {
+                if (customer == null || customer == this)
+                {
+                    continue;
+                }
+
+                Vector3 delta = customer.Position - point;
+                delta.y = 0f;
+                nearest = Mathf.Min(nearest, delta.magnitude);
+            }
+
+            return nearest == float.MaxValue
+                ? customerSeparation
+                : nearest;
         }
 
         private Vector3 ClampToCustomerArea(Vector3 worldPosition)
@@ -591,6 +820,141 @@ namespace ScoopZ
             return worldPosition;
         }
 
+        private void BeginCelebration()
+        {
+            int danceIndex = PickDanceIndex();
+            currentActionState = GetDanceStateName(danceIndex);
+            PlayAnimatorState(currentActionState);
+            AnimationClip danceClip = GetDanceClip(danceIndex);
+            float duration = danceClip != null && danceClip.length > 0f
+                ? danceClip.length
+                : fallbackDanceDuration;
+            actionEndTime = Time.time + duration;
+        }
+
+        private void BeginPanAttack()
+        {
+            currentActionState = "Pan Attack";
+            PlayAnimatorState(currentActionState);
+            float duration =
+                panAttackClip != null && panAttackClip.length > 0f
+                    ? panAttackClip.length
+                    : fallbackPanAttackDuration;
+            actionEndTime = Time.time + duration;
+        }
+
+        private void BeginOrbitOtherPlayer()
+        {
+            PlayerController otherPlayer = GetOtherPlayer(rejectShooterPlayerId);
+            if (otherPlayer == null || !currentOrder.IsValid)
+            {
+                BeginLeaving();
+                return;
+            }
+
+            responseTarget = otherPlayer.transform;
+            responseTargetPlayerId = otherPlayer.PlayerId;
+            responseDeadline = 0f;
+            responseTimedOut = false;
+            Vector3 offset = transform.position - otherPlayer.transform.position;
+            offset.y = 0f;
+            orbitAngle = offset.sqrMagnitude > 0.0001f
+                ? Mathf.Atan2(offset.z, offset.x)
+                : 0f;
+            state = State.RespondingToOtherPlayer;
+            ShowCurrentOrder();
+            UpdateOrbitDestination();
+        }
+
+        private PlayerController GetOtherPlayer(int shooterPlayerId)
+        {
+            if (GameController.Instance == null)
+            {
+                return null;
+            }
+
+            int otherPlayerId = shooterPlayerId == 1 ? 2 : 1;
+            return GameController.Instance.GetPlayer(otherPlayerId);
+        }
+
+        private int PickDanceIndex()
+        {
+            if (danceClips == null || danceClips.Length == 0)
+            {
+                return 0;
+            }
+
+            int validCount = 0;
+            for (int i = 0; i < danceClips.Length; i++)
+            {
+                if (danceClips[i] != null)
+                {
+                    validCount++;
+                }
+            }
+
+            if (validCount == 0)
+            {
+                return 0;
+            }
+
+            int pick = UnityEngine.Random.Range(0, validCount);
+            for (int i = 0; i < danceClips.Length; i++)
+            {
+                if (danceClips[i] == null)
+                {
+                    continue;
+                }
+
+                if (pick == 0)
+                {
+                    return i;
+                }
+
+                pick--;
+            }
+
+            return 0;
+        }
+
+        private AnimationClip GetDanceClip(int danceIndex)
+        {
+            if (danceClips == null ||
+                danceIndex < 0 ||
+                danceIndex >= danceClips.Length)
+            {
+                return null;
+            }
+
+            return danceClips[danceIndex];
+        }
+
+        private static string GetDanceStateName(int danceIndex)
+        {
+            return danceIndex <= 0
+                ? "Dance"
+                : "Dance " + (danceIndex + 1);
+        }
+
+        private bool ActionFinished()
+        {
+            Animator animator = GetCharacterAnimator();
+            if (animator != null &&
+                !string.IsNullOrEmpty(currentActionState))
+            {
+                AnimatorStateInfo info =
+                    animator.GetCurrentAnimatorStateInfo(0);
+                if (info.IsName(currentActionState) &&
+                    info.normalizedTime >= 0.99f &&
+                    !animator.IsInTransition(0))
+                {
+                    return true;
+                }
+            }
+
+            return Time.time >= actionEndTime;
+        }
+
         private void BeginLeaving()
         {
             state = State.LeavingArena;
@@ -600,6 +964,15 @@ namespace ScoopZ
                 transform.position.y,
                 arenaMin.y - 2f);
             nextDestinationTime = 0f;
+        }
+
+        private void FinishLeaving()
+        {
+            LeavingArena?.Invoke(this);
+            if (this != null && isActiveAndEnabled)
+            {
+                Destroy(gameObject);
+            }
         }
 
         private void OnDestroy()

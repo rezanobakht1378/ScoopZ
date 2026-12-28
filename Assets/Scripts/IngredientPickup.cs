@@ -8,6 +8,16 @@ namespace ScoopZ
     {
         private System.Action<IngredientPickup> releaseAction;
 
+        public IngredientDefinition Definition
+        {
+            get
+            {
+                IngredientIdentity identity =
+                    GetComponent<IngredientIdentity>();
+                return identity == null ? null : identity.Definition;
+            }
+        }
+
         public void ConfigurePool(
             System.Action<IngredientPickup> release)
         {

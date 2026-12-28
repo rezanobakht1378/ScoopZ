@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.Serialization;
@@ -18,6 +19,8 @@ namespace ScoopZ
         [SerializeField] private Camera playerTwoCamera;
         [SerializeField] private Transform playerOneBase;
         [SerializeField] private Transform playerTwoBase;
+        [SerializeField] private PlayerIdentityIcon playerOneIcon;
+        [SerializeField] private PlayerIdentityIcon playerTwoIcon;
 
         [Header("Systems")]
         [SerializeField] private MatchTimer matchTimer;
@@ -26,6 +29,18 @@ namespace ScoopZ
         [SerializeField] private IngredientSpawner ingredientSpawner;
         [SerializeField] private ArenaGround arenaGround;
         [SerializeField] private MinimapFieldMap fieldMap;
+        [SerializeField] private AudioController audioController;
+        [SerializeField] private PlayerHitHandler playerHitHandler;
+
+        [System.Serializable]
+        public struct RecipeDisplayEntry
+        {
+            public IceCreamRecipe Recipe;
+            public GameObject Prefab;
+        }
+
+        [Header("Customer Orders")]
+        [SerializeField] private RecipeDisplayEntry[] recipeDisplays;
 
         [Header("Match")]
         [SerializeField] private float matchDuration = 180f;
@@ -38,6 +53,7 @@ namespace ScoopZ
         [SerializeField] private float ingredientSpawnSpacing = 2.2f;
         [SerializeField] private float ingredientScale = 1f;
         [SerializeField] private float ingredientSpawnHeight = 0.6f;
+        [SerializeField] private float ingredientAreaScale = 0.8f;
 
         [Header("Customers")]
         [SerializeField] private int maxCustomers = 4;
@@ -46,7 +62,7 @@ namespace ScoopZ
         [SerializeField] private float customerMoveSpeedMin = 1.2f;
         [SerializeField] private float customerMoveSpeedMax = 2f;
         [SerializeField] private float minimumSpawnDistanceFromPlayers = 3f;
-        [SerializeField] private float customerAreaScale = 0.8f;
+        [SerializeField] private float customerAreaScale = 1f;
 
         [Header("Orders")]
         [SerializeField] private RecipeBook recipeBook;
@@ -55,6 +71,11 @@ namespace ScoopZ
         [Header("Player Rules")]
         [SerializeField] private float playerMoveSpeed = 5f;
         [SerializeField] private float pickupDistance = 3f;
+        [SerializeField] private TMP_FontAsset pickupPromptFont;
+        [SerializeField] private float pickupPromptHeight = 0.45f;
+        [SerializeField] private float pickupPromptFontSize = 3.2f;
+        [SerializeField] private Color pickupPromptColor =
+            new Color(1f, 0.97f, 0.82f, 1f);
         [SerializeField] private float projectileSpeed = 18f;
         [SerializeField] private float lookYawSpeed = 90f;
         [SerializeField] private float lookPitchSpeed = 90f;
@@ -68,6 +89,10 @@ namespace ScoopZ
         [SerializeField] private float iceCreamShotCost = 28f;
         [SerializeField] private float mixDuration = 1.5f;
 
+        [Header("Player Hits")]
+        [SerializeField] private float playerHitDropDistance = 3f;
+        [SerializeField] private float iceCreamHitStunDuration = 5f;
+
         private IceCreamRecipe lastRecipe;
 
         public PlayerController PlayerOne => playerOne;
@@ -75,6 +100,28 @@ namespace ScoopZ
         public Vector2 ArenaMin => arenaMin;
         public Vector2 ArenaMax => arenaMax;
         public RecipeBook RecipeBook => recipeBook;
+        public AudioController Audio => audioController;
+        public IngredientSpawner Ingredients => ingredientSpawner;
+        public ArenaGround Ground => arenaGround;
+        public float IceCreamHitStunDuration => iceCreamHitStunDuration;
+
+        public GameObject GetRecipeDisplayPrefab(IceCreamRecipe recipe)
+        {
+            if (recipe == null || recipeDisplays == null)
+            {
+                return null;
+            }
+
+            for (int i = 0; i < recipeDisplays.Length; i++)
+            {
+                if (recipeDisplays[i].Recipe == recipe)
+                {
+                    return recipeDisplays[i].Prefab;
+                }
+            }
+
+            return null;
+        }
 
         private void Awake()
         {
@@ -98,15 +145,19 @@ namespace ScoopZ
                 return;
             }
 
+            ScoreManager.Reset();
             ApplyMatchSettings();
             ApplyCustomerSettings();
             ApplyOrderSettings();
             ApplyIngredientSettings();
+            ApplyHitSettings();
             SnapPlayersToGround();
             ApplyPlayerSettings(playerOne);
             ApplyPlayerSettings(playerTwo);
             ApplyLookSettings(playerOneCamera);
             ApplyLookSettings(playerTwoCamera);
+            ApplyPromptCameraMasks();
+            ApplyIdentityIcons();
             EnableCameraPostProcessing(playerOneCamera);
             EnableCameraPostProcessing(playerTwoCamera);
         }
@@ -234,6 +285,22 @@ namespace ScoopZ
             }
         }
 
+        private void ApplyHitSettings()
+        {
+            if (playerHitHandler == null)
+            {
+                return;
+            }
+
+            playerHitHandler.Configure(
+                ingredientSpawner,
+                arenaGround,
+                audioController,
+                playerHitDropDistance,
+                iceCreamHitStunDuration,
+                ingredientSpawnHeight);
+        }
+
         private void ApplyIngredientSettings()
         {
             if (ingredientSpawner == null)
@@ -250,17 +317,52 @@ namespace ScoopZ
             ingredientSpawner.ApplyPresentation(
                 ingredientScale,
                 ingredientSpawnHeight);
+            ingredientSpawner.ConfigureField(fieldMap, ingredientAreaScale);
+        }
+
+        private void ApplyIdentityIcons()
+        {
+            if (playerOneIcon != null)
+            {
+                playerOneIcon.Configure(playerTwoCamera, null);
+            }
+
+            if (playerTwoIcon != null)
+            {
+                playerTwoIcon.Configure(playerOneCamera, null);
+            }
+        }
+
+        private void ApplyPromptCameraMasks()
+        {
+            int playerOneLayer = LayerMask.NameToLayer("Player 1 Prompt");
+            int playerTwoLayer = LayerMask.NameToLayer("Player 2 Prompt");
+            if (playerOneCamera != null && playerTwoLayer >= 0)
+            {
+                playerOneCamera.cullingMask &= ~(1 << playerTwoLayer);
+            }
+
+            if (playerTwoCamera != null && playerOneLayer >= 0)
+            {
+                playerTwoCamera.cullingMask &= ~(1 << playerOneLayer);
+            }
         }
 
         private void ApplyPlayerSettings(PlayerController player)
         {
             player.ApplyMoveSpeed(playerMoveSpeed);
+            player.ConfigureArena(fieldMap, arenaMin, arenaMax);
 
             PlayerPickupController pickup =
                 player.GetComponent<PlayerPickupController>();
             if (pickup != null)
             {
                 pickup.ApplyPickupDistance(pickupDistance);
+                pickup.ApplyPromptSettings(
+                    pickupPromptFont,
+                    pickupPromptHeight,
+                    pickupPromptFontSize,
+                    pickupPromptColor);
             }
 
             WeaponController weapon =

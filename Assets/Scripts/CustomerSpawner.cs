@@ -8,6 +8,7 @@ namespace ScoopZ
     {
         [SerializeField] private CustomerController customerPrefab;
         [SerializeField] private int maximumActiveCustomers = 4;
+        [SerializeField] private int customerPoolSize = 8;
         [SerializeField] private float spawnInterval = 8f;
         [SerializeField] private float customerMovementSpeedMin = 1.2f;
         [SerializeField] private float customerMovementSpeedMax = 2f;
@@ -21,12 +22,16 @@ namespace ScoopZ
         [SerializeField] private Transform spawnParent;
         [SerializeField] private GameObject[] characterPrefabs;
         [SerializeField] private MinimapFieldMap fieldMap;
-        [SerializeField] private float customerAreaScale = 0.8f;
+        [SerializeField] private float customerAreaScale = 1f;
+        [SerializeField] private float customerSeparation = 4f;
 
         private readonly List<CustomerController> activeCustomers =
             new List<CustomerController>();
+        private readonly Queue<CustomerController> pooledCustomers =
+            new Queue<CustomerController>();
         private float nextSpawnTime;
         private int nextCustomerId;
+        private bool resetting;
 
         public IReadOnlyList<CustomerController> ActiveCustomers =>
             activeCustomers;
@@ -101,6 +106,7 @@ namespace ScoopZ
 
         public void ResetSpawner()
         {
+            resetting = true;
             for (int i = activeCustomers.Count - 1; i >= 0; i--)
             {
                 if (activeCustomers[i] != null)
@@ -109,14 +115,26 @@ namespace ScoopZ
                 }
             }
 
+            while (pooledCustomers.Count > 0)
+            {
+                CustomerController pooled = pooledCustomers.Dequeue();
+                if (pooled != null)
+                {
+                    Destroy(pooled.gameObject);
+                }
+            }
+
             activeCustomers.Clear();
             nextCustomerId = 0;
             nextSpawnTime = Time.time;
+            resetting = false;
+            PrewarmPool();
         }
 
         private void Start()
         {
             nextSpawnTime = Time.time;
+            PrewarmPool();
         }
 
         private void Update()
@@ -152,12 +170,7 @@ namespace ScoopZ
                 return false;
             }
 
-            CustomerController customer =
-                Instantiate(
-                    customerPrefab,
-                    spawnPosition,
-                    Quaternion.identity,
-                    spawnParent);
+            CustomerController customer = TakeCustomer(spawnPosition);
             customer.name = $"Customer {nextCustomerId + 1}";
             if (characterPrefabs != null &&
                 characterPrefabs.Length > 0)
@@ -167,7 +180,7 @@ namespace ScoopZ
                         nextCustomerId % characterPrefabs.Length];
                 customer.ConfigureCharacter(characterPrefab);
             }
-            customer.ConfigureField(fieldMap, customerAreaScale);
+            customer.ConfigureField(fieldMap, customerAreaScale, this);
             customer.ConfigureGround(arenaGround);
             customer.Initialize(
                 nextCustomerId++,
@@ -176,17 +189,74 @@ namespace ScoopZ
                     customerMovementSpeedMax),
                 arenaMinimum,
                 arenaMaximum);
-            customer.LeavingArena += HandleCustomerLeaving;
             activeCustomers.Add(customer);
 
+            customer.EnterArena();
             if (orderGenerator != null &&
                 orderGenerator.TryGenerate(out CustomerOrder order))
             {
                 customer.AssignOrder(order);
             }
+            if (AudioController.Instance != null)
+            {
+                AudioController.Instance.PlayCustomerIntro();
+            }
 
-            customer.EnterArena();
             return true;
+        }
+
+        private CustomerController TakeCustomer(Vector3 spawnPosition)
+        {
+            CustomerController customer = null;
+            while (pooledCustomers.Count > 0 && customer == null)
+            {
+                customer = pooledCustomers.Dequeue();
+            }
+
+            if (customer == null)
+            {
+                customer = CreateCustomer(spawnPosition);
+            }
+            else
+            {
+                customer.transform.SetParent(spawnParent, true);
+                customer.transform.SetPositionAndRotation(
+                    spawnPosition,
+                    Quaternion.identity);
+                customer.gameObject.SetActive(true);
+            }
+
+            return customer;
+        }
+
+        private CustomerController CreateCustomer(Vector3 spawnPosition)
+        {
+            CustomerController customer =
+                Instantiate(
+                    customerPrefab,
+                    spawnPosition,
+                    Quaternion.identity,
+                    spawnParent);
+            customer.LeavingArena += HandleCustomerLeaving;
+            return customer;
+        }
+
+        private void PrewarmPool()
+        {
+            if (customerPrefab == null)
+            {
+                return;
+            }
+
+            int targetCount = Mathf.Max(0, customerPoolSize);
+            while (pooledCustomers.Count + activeCustomers.Count < targetCount)
+            {
+                CustomerController customer =
+                    CreateCustomer(transform.position);
+                customer.PrepareForPool();
+                customer.gameObject.SetActive(false);
+                pooledCustomers.Enqueue(customer);
+            }
         }
 
         private bool TryGetSpawnPosition(out Vector3 position)
@@ -262,7 +332,8 @@ namespace ScoopZ
             foreach (CustomerController customer in activeCustomers)
             {
                 if (customer != null &&
-                    Vector3.Distance(customer.Position, candidate) < 1.5f)
+                    Vector3.Distance(customer.Position, candidate) <
+                    customerSeparation)
                 {
                     return true;
                 }
@@ -273,7 +344,23 @@ namespace ScoopZ
 
         private void HandleCustomerLeaving(CustomerController customer)
         {
+            if (customer == null)
+            {
+                return;
+            }
+
             activeCustomers.Remove(customer);
+            if (resetting)
+            {
+                return;
+            }
+
+            customer.PrepareForPool();
+            customer.gameObject.SetActive(false);
+            if (!pooledCustomers.Contains(customer))
+            {
+                pooledCustomers.Enqueue(customer);
+            }
         }
 
         private void OnDrawGizmos()

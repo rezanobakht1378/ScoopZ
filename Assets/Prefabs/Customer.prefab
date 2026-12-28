@@ -32,7 +32,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 8093949835428483640}
+  - {fileID: 8932396395877721060}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!136 &7046634088767398381
@@ -50,14 +50,14 @@ CapsuleCollider:
     serializedVersion: 2
     m_Bits: 0
   m_LayerOverridePriority: 0
-  m_IsTrigger: 0
+  m_IsTrigger: 1
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 2
   m_Radius: 0.5
   m_Height: 2
   m_Direction: 1
-  m_Center: {x: 0, y: 1, z: 0}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &3531065581829576609
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -72,16 +72,29 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ScoopZ.CustomerController
   movementSpeed: 1.5
   arrivalDistance: 0.35
-  minDestinationDistance: 2
+  minDestinationDistance: 6
+  customerSeparation: 4
+  wanderInnerScale: 0.4
   arenaMin: {x: -18, y: -18}
   arenaMax: {x: 18, y: 18}
-  baseMesh: {fileID: 8093949835428483640}
+  baseMesh: {fileID: 0}
   walkClip: {fileID: 7400000, guid: 242d2dfc39f77e44fb907aeda769179a, type: 2}
   walkController: {fileID: 9100000, guid: c8a1e4b27d3f4c6a9e0b1d2f3a4c5e67, type: 2}
+  danceClips:
+  - {fileID: -203655887218126122, guid: 57d38a2270138d249a409a150bd91185, type: 3}
+  - {fileID: -203655887218126122, guid: 0ce135aa3bd6cc34aa715ce2db65633e, type: 3}
+  - {fileID: -203655887218126122, guid: 83b0a2d7c999fe34e881d0b9ffaacbd0, type: 3}
+  - {fileID: -203655887218126122, guid: ec0772468eeed52409455d81b10f5ba4, type: 3}
+  - {fileID: -203655887218126122, guid: cf8fb85cbba9fd04babb6ad4515d3bba, type: 3}
+  panAttackClip: {fileID: -203655887218126122, guid: 414b50e1a063bd946a2781df4191feea, type: 3}
+  orbitRadius: 3
+  fallbackDanceDuration: 2
+  fallbackPanAttackDuration: 1.87
   turnSpeed: 8
   fieldMap: {fileID: 0}
-  fieldAreaScale: 0.8
+  fieldAreaScale: 1
   arenaGround: {fileID: 0}
+  customerSpawner: {fileID: 0}
 --- !u!114 &545962304992792580
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -96,7 +109,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ScoopZ.OrderDisplay
   displayOffset: {x: 0, y: 2.2, z: 0}
   indicatorSize: 0.35
---- !u!1001 &66818677761156733
+  iconSize: 0.85
+  bobAmplitude: 0.08
+  bobSpeed: 1.6
+  rotateSpeed: 35
+--- !u!1001 &812935415792015265
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -114,7 +131,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8123965163915932741, guid: 602b521cccd640c3870c75c254938a10, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: -1
       objectReference: {fileID: 0}
     - target: {fileID: 8123965163915932741, guid: 602b521cccd640c3870c75c254938a10, type: 3}
       propertyPath: m_LocalPosition.z
@@ -153,8 +170,8 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 602b521cccd640c3870c75c254938a10, type: 3}
---- !u!4 &8093949835428483640 stripped
+--- !u!4 &8932396395877721060 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8123965163915932741, guid: 602b521cccd640c3870c75c254938a10, type: 3}
-  m_PrefabInstance: {fileID: 66818677761156733}
+  m_PrefabInstance: {fileID: 812935415792015265}
   m_PrefabAsset: {fileID: 0}

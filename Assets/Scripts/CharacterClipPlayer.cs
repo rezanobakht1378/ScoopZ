@@ -12,10 +12,34 @@ namespace ScoopZ
         private PlayableGraph graph;
         private AnimationClipPlayable playable;
         private Animator animator;
+        private bool loop = true;
+
+        public AnimationClip CurrentClip => clip;
+        public bool IsFinished
+        {
+            get
+            {
+                if (loop ||
+                    clip == null ||
+                    clip.length <= 0f ||
+                    !playable.IsValid())
+                {
+                    return false;
+                }
+
+                return playable.GetTime() >= clip.length;
+            }
+        }
 
         public void Play(AnimationClip animationClip)
         {
+            Play(animationClip, true);
+        }
+
+        public void Play(AnimationClip animationClip, bool shouldLoop)
+        {
             clip = animationClip;
+            loop = shouldLoop;
             PlayCurrentClip();
         }
 
@@ -23,6 +47,7 @@ namespace ScoopZ
         {
             StopGraph();
             clip = null;
+            loop = true;
             animator = FindAnimator();
             if (animator == null)
             {
@@ -69,10 +94,18 @@ namespace ScoopZ
             }
 
             double time = playable.GetTime();
-            if (time >= clip.length)
+            if (time < clip.length)
+            {
+                return;
+            }
+
+            if (loop)
             {
                 playable.SetTime(time % clip.length);
+                return;
             }
+
+            playable.SetTime(clip.length);
         }
 
         private void PlayCurrentClip()

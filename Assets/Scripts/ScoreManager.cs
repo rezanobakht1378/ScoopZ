@@ -1,3 +1,5 @@
+using UnityEngine;
+
 namespace ScoopZ
 {
     public static class ScoreManager
@@ -22,7 +24,21 @@ namespace ScoopZ
                 return;
             }
 
-            Scores[playerId] += points;
+            Scores[playerId] = Mathf.Max(0, Scores[playerId] + points);
+        }
+
+        public static void Reset()
+        {
+            for (int i = 0; i < Scores.Length; i++)
+            {
+                Scores[i] = 0;
+            }
+        }
+
+        public static bool HasLead(int playerId)
+        {
+            int otherPlayerId = playerId == 1 ? 2 : 1;
+            return GetScore(playerId) > GetScore(otherPlayerId);
         }
     }
 }

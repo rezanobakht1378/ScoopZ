@@ -12,7 +12,7 @@ namespace ScoopZ.Editor
         private const string DataFolder =
             "Assets/ART/Data";
         private const string IngredientFolder =
-            "Assets/Prefabs/Ingredients";
+            "Assets/Prefabs";
         private const string IceCreamFolder =
             "Assets/Prefabs/IceCreams";
         private const string IngredientModelFolder =
@@ -169,7 +169,6 @@ namespace ScoopZ.Editor
         private static IngredientSpawner.SpawnEntry[]
             CreateIngredientPrefabs()
         {
-            EnsureFolder("Assets/Prefabs", "Ingredients");
             EnsureFolder("Assets/Prefabs", "IceCreams");
 
             string[] baseIds =
@@ -246,6 +245,16 @@ namespace ScoopZ.Editor
             return entry;
         }
 
+        private static string GetToppingPrefabPath(string ingredientId)
+        {
+            if (ingredientId == "ChocolateBar")
+            {
+                return "Assets/Prefabs/\u0421hocolate bar.prefab";
+            }
+
+            return $"Assets/Prefabs/{ingredientId}.prefab";
+        }
+
         private static IngredientSpawner.SpawnEntry
             CreateIngredientEntry(
                 IngredientDefinition definition,
@@ -267,8 +276,7 @@ namespace ScoopZ.Editor
                 return entry;
             }
 
-            string path =
-                $"{IngredientFolder}/{definition.IngredientId}.prefab";
+            string path = GetToppingPrefabPath(definition.IngredientId);
             IngredientPickup prefab =
                 AssetDatabase.LoadAssetAtPath<IngredientPickup>(path);
 
@@ -420,7 +428,7 @@ namespace ScoopZ.Editor
             IngredientDefinition definition)
         {
             string path =
-                $"{IngredientFolder}/{definition.IngredientId}.mat";
+                $"Assets/Prefabs/{definition.IngredientId}.mat";
             Material material =
                 AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material != null)

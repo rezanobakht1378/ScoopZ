@@ -21,11 +21,26 @@ namespace ScoopZ
             IceCreamRecipe recipe,
             int playerId)
         {
+            return TryResolve(
+                customer,
+                recipe,
+                playerId,
+                out _);
+        }
+
+        public bool TryResolve(
+            CustomerController customer,
+            IceCreamRecipe recipe,
+            int playerId,
+            out DeliveryResult result)
+        {
+            result = default;
             if (customer == null ||
-                (customer.CurrentState !=
-                    CustomerController.State.OrderAssigned &&
-                 !customer.IsResponding))
+                !CanReceiveDelivery(customer))
             {
+                Debug.Log(
+                    $"Customer hit ignored because customer state is {(customer == null ? "missing" : customer.CurrentState.ToString())}.",
+                    customer);
                 return false;
             }
 
@@ -43,76 +58,70 @@ namespace ScoopZ
                 recipe.Matches(
                     customer.CurrentOrder.Recipe.BaseIngredient,
                     customer.CurrentOrder.Recipe.Topping);
+            if (!isCorrect)
+            {
+                string ordered = customer.CurrentOrder.IsValid
+                    ? customer.CurrentOrder.DisplayName
+                    : "none";
+                string delivered = recipe == null
+                    ? "none"
+                    : recipe.DisplayName;
+                Debug.Log(
+                    $"Customer {customer.CustomerId} ordered {ordered} but received {delivered}.",
+                    customer);
+            }
 
             if (isCorrect)
             {
                 customer.CompleteOrder();
-                ScoreManager.AddScore(
-                    playerId,
-                    isResponse ? 2 : 1);
+                ScoreManager.AddScore(playerId, 1);
+                if (AudioController.Instance != null)
+                {
+                    AudioController.Instance.PlayGoodFeedback();
+                }
             }
             else
             {
-                customer.FailOrder();
+                // Wrong recipes use this reject path now.
+                // Disgusted ice cream will reuse the same reject path later.
+                customer.RejectDelivery(playerId, false);
                 ScoreManager.AddScore(playerId, -1);
-                if (!isResponse)
+                if (AudioController.Instance != null)
                 {
-                    ApplyWrongDeliveryPenalty(
-                        customer,
-                        playerId);
+                    AudioController.Instance.PlayBadFeedback();
                 }
             }
 
-            DeliveryResolved?.Invoke(new DeliveryResult
+            result = new DeliveryResult
             {
                 Customer = customer,
                 Recipe = recipe,
                 PlayerId = playerId,
                 IsCorrect = isCorrect
-            });
+            };
+            DeliveryResolved?.Invoke(result);
             return true;
         }
 
-        private void ApplyWrongDeliveryPenalty(
-            CustomerController customer,
-            int shootingPlayerId)
+        private static bool CanReceiveDelivery(
+            CustomerController customer)
         {
-            PlayerController shootingPlayer =
-                GetPlayer(shootingPlayerId);
-            if (shootingPlayer != null)
+            if (customer.IsResponding)
             {
-                shootingPlayer.ApplyStun(2f);
+                return true;
             }
 
-            PlayerController otherPlayer =
-                GetPlayer(shootingPlayerId == 1 ? 2 : 1);
-            if (otherPlayer == null)
+            if (!customer.CurrentOrder.IsValid)
             {
-                return;
+                return false;
             }
 
-            customer.ResponseTimedOut -=
-                HandleResponseTimeout;
-            customer.ResponseTimedOut +=
-                HandleResponseTimeout;
-            customer.BeginResponse(
-                otherPlayer.transform,
-                otherPlayer.PlayerId,
-                15f);
-        }
-
-        private void HandleResponseTimeout(
-            CustomerController customer,
-            int targetPlayerId)
-        {
-            ScoreManager.AddScore(targetPlayerId, -1);
-        }
-
-        private static PlayerController GetPlayer(int playerId)
-        {
-            return GameController.Instance == null
-                ? null
-                : GameController.Instance.GetPlayer(playerId);
+            return customer.CurrentState ==
+                       CustomerController.State.OrderAssigned ||
+                   customer.CurrentState ==
+                       CustomerController.State.WaitingForOrder ||
+                   customer.CurrentState ==
+                       CustomerController.State.EnteringArena;
         }
     }
 }

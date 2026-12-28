@@ -19,7 +19,6 @@ namespace ScoopZ
         private void Start()
         {
             PrepareCharacter();
-            SnapToGround();
             FaceField();
             PlayRandomCrowdClip();
         }
@@ -56,18 +55,6 @@ namespace ScoopZ
                 animators[i].runtimeAnimatorController = null;
                 animators[i].applyRootMotion = false;
             }
-        }
-
-        private void SnapToGround()
-        {
-            if (arenaGround == null)
-            {
-                return;
-            }
-
-            transform.position = arenaGround.SnapToGround(
-                transform.position,
-                0f);
         }
 
         private void FaceField()

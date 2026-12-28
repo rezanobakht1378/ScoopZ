@@ -71,6 +71,56 @@ namespace ScoopZ
             InventoryChanged?.Invoke();
         }
 
+        public IngredientDefinition TakeBase()
+        {
+            IngredientDefinition taken = baseIngredient;
+            if (taken == null)
+            {
+                return null;
+            }
+
+            baseIngredient = null;
+            InventoryChanged?.Invoke();
+            return taken;
+        }
+
+        public IngredientDefinition TakeTopping()
+        {
+            IngredientDefinition taken = topping;
+            if (taken == null)
+            {
+                return null;
+            }
+
+            topping = null;
+            InventoryChanged?.Invoke();
+            return taken;
+        }
+
+        public void SetBase(IngredientDefinition ingredient)
+        {
+            if (ingredient == null ||
+                ingredient.Category != IngredientCategory.Base)
+            {
+                return;
+            }
+
+            baseIngredient = ingredient;
+            InventoryChanged?.Invoke();
+        }
+
+        public void SetTopping(IngredientDefinition ingredient)
+        {
+            if (ingredient == null ||
+                ingredient.Category != IngredientCategory.Topping)
+            {
+                return;
+            }
+
+            topping = ingredient;
+            InventoryChanged?.Invoke();
+        }
+
         public void ReplaceWith(IngredientDefinition ingredient)
         {
             if (ingredient == null)

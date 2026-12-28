@@ -31,6 +31,8 @@ namespace ScoopZ
         [SerializeField] private float ingredientShotCost = 12f;
         [SerializeField] private float iceCreamShotCost = 28f;
         [SerializeField] private float mixDuration = 1.5f;
+        [SerializeField] private float ingredientShotScale = 0.7f;
+        [SerializeField] private float iceCreamShotScale = 0.35f;
         [SerializeField] private Transform chargeBase;
 
         private State state;
@@ -58,6 +60,19 @@ namespace ScoopZ
         public bool IsMixing => state == State.Mixing;
         public bool IsReady =>
             state == State.ReadyToShoot && readyRecipe != null;
+
+        public IceCreamRecipe TakeReadyRecipe()
+        {
+            IceCreamRecipe recipe = readyRecipe;
+            if (recipe == null)
+            {
+                return null;
+            }
+
+            readyRecipe = null;
+            UpdateState();
+            return recipe;
+        }
 
         public void Configure(
             PlayerInputHandler handler,
@@ -140,6 +155,7 @@ namespace ScoopZ
 
         private void OnDestroy()
         {
+            StopChargeAudio();
             if (inventory != null)
             {
                 inventory.InventoryChanged -= UpdateState;
@@ -165,20 +181,38 @@ namespace ScoopZ
 
         private void RechargeGun()
         {
-            if (gunCharge >= gunMaxCharge || gunChargeRate <= 0f)
+            bool canCharge =
+                gunCharge < gunMaxCharge &&
+                gunChargeRate > 0f &&
+                IsNearChargeBase();
+            if (!canCharge)
             {
                 gunCharge = Mathf.Min(gunCharge, gunMaxCharge);
-                return;
-            }
-
-            if (!IsNearChargeBase())
-            {
+                StopChargeAudio();
                 return;
             }
 
             gunCharge = Mathf.Min(
                 gunMaxCharge,
                 gunCharge + gunChargeRate * Time.deltaTime);
+            if (gunCharge >= gunMaxCharge)
+            {
+                StopChargeAudio();
+                return;
+            }
+
+            if (AudioController.Instance != null)
+            {
+                AudioController.Instance.StartPowerCharge(playerId);
+            }
+        }
+
+        private void StopChargeAudio()
+        {
+            if (AudioController.Instance != null)
+            {
+                AudioController.Instance.StopPowerCharge(playerId);
+            }
         }
 
         private bool IsNearChargeBase()
@@ -258,6 +292,29 @@ namespace ScoopZ
                     ? null
                     : inventory.BaseIngredient ??
                       inventory.Topping;
+            GameObject visualPrefab = null;
+            float visualScale = 1f;
+            if (hasRecipe && GameController.Instance != null)
+            {
+                visualPrefab =
+                    GameController.Instance.GetRecipeDisplayPrefab(
+                        readyRecipe);
+                visualScale = iceCreamShotScale;
+            }
+            else if (rawIngredient != null &&
+                     GameController.Instance != null &&
+                     GameController.Instance.Ingredients != null)
+            {
+                IngredientPickup pickupPrefab =
+                    GameController.Instance.Ingredients.GetPrefab(
+                        rawIngredient);
+                visualPrefab =
+                    pickupPrefab == null
+                        ? null
+                        : pickupPrefab.gameObject;
+                visualScale = ingredientShotScale;
+            }
+
             projectile.Initialize(
                 hasRecipe ? readyRecipe : null,
                 playerId,
@@ -265,7 +322,14 @@ namespace ScoopZ
                 projectileSpeed,
                 projectileLifetime,
                 playerCamera.transform.forward,
-                rawIngredient);
+                rawIngredient,
+                visualPrefab,
+                visualScale);
+
+            if (AudioController.Instance != null)
+            {
+                AudioController.Instance.PlayShoot();
+            }
 
             gunCharge = Mathf.Max(0f, gunCharge - shotCost);
             if (hasRecipe)
@@ -326,6 +390,11 @@ namespace ScoopZ
                 pendingRecipe = recipe;
                 mixTimer = mixDuration;
                 state = State.Mixing;
+                if (AudioController.Instance != null)
+                {
+                    AudioController.Instance.PlayMix();
+                }
+
                 return;
             }
 
