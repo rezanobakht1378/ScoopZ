@@ -76,7 +76,9 @@ namespace ScoopZ
         private void Update()
         {
             if (inputHandler == null ||
-                transform.parent == null)
+                transform.parent == null ||
+                GameController.Instance == null ||
+                !GameController.Instance.IsMatchActive)
             {
                 return;
             }

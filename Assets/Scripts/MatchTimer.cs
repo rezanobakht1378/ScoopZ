@@ -14,7 +14,7 @@ namespace ScoopZ
             MatchFinished
         }
 
-        [SerializeField] private float mainMatchDuration = 180f;
+        [SerializeField] private float mainMatchDuration = 120f;
         [SerializeField] private float overtime1Duration = 60f;
         [SerializeField] private float overtime2Duration = 60f;
 
@@ -84,7 +84,7 @@ namespace ScoopZ
 
         private void Start()
         {
-            StartMainMatch();
+            ResetTimer();
         }
 
         private void Update()

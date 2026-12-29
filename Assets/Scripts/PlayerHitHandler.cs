@@ -51,11 +51,10 @@ namespace ScoopZ
                     victimWeapon,
                     victimInventory,
                     dropPosition);
-                victim.ApplyStun(iceCreamStunDuration);
-                victim.ApplyHitDebuff(iceCreamStunDuration);
+                victim.ApplyIceCreamHit(recipe, iceCreamStunDuration);
                 PlayHitAudio(audioController == null
                     ? null
-                    : (System.Action)audioController.PlayFullIceCreamHit);
+                    : (System.Action)audioController.PlayHitByIceCream);
                 return;
             }
 
@@ -140,6 +139,14 @@ namespace ScoopZ
                     position,
                     Quaternion.identity);
                 dropped.name = recipe.DisplayName;
+                FullIceCreamPickup pickup =
+                    dropped.GetComponent<FullIceCreamPickup>();
+                if (pickup == null)
+                {
+                    pickup = dropped.AddComponent<FullIceCreamPickup>();
+                }
+
+                pickup.Configure(recipe);
                 return;
             }
 

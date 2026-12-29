@@ -74,6 +74,31 @@ namespace ScoopZ
             return recipe;
         }
 
+        public bool CanTakeReadyRecipe()
+        {
+            return state != State.Mixing &&
+                   state != State.ReadyToShoot;
+        }
+
+        public bool TryGiveReadyRecipe(IceCreamRecipe recipe)
+        {
+            if (recipe == null || !CanTakeReadyRecipe())
+            {
+                return false;
+            }
+
+            pendingRecipe = null;
+            mixTimer = 0f;
+            readyRecipe = recipe;
+            if (inventory != null)
+            {
+                inventory.Clear();
+            }
+
+            state = State.ReadyToShoot;
+            return true;
+        }
+
         public void Configure(
             PlayerInputHandler handler,
             PlayerInventory playerInventory,
@@ -164,6 +189,12 @@ namespace ScoopZ
 
         private void Update()
         {
+            if (GameController.Instance == null ||
+                !GameController.Instance.IsMatchActive)
+            {
+                return;
+            }
+
             RechargeGun();
             TickMix();
 

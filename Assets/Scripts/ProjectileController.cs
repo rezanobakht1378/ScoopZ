@@ -251,6 +251,7 @@ namespace ScoopZ
                         $"Player {playerId} hit customer {customer.CustomerId} with {recipe.DisplayName}. Delivery resolved: {resolvedDelivery}.",
                         customer);
 
+                    customer.ShowHitEffect();
                     if (resolvedDelivery && !result.IsCorrect)
                     {
                         PlayerController shooter =
@@ -266,12 +267,17 @@ namespace ScoopZ
                 }
                 else if (rawIngredient != null)
                 {
+                    customer.ShowHitEffect();
                     DropIngredientNearCustomer(
                         customer,
                         rawIngredient);
                     Debug.Log(
                         $"Player {playerId} hit customer {customer.CustomerId} with {rawIngredient.DisplayName}. Ingredient dropped nearby.",
                         customer);
+                }
+                else
+                {
+                    customer.ShowHitEffect();
                 }
 
                 Destroy(gameObject);
@@ -317,8 +323,55 @@ namespace ScoopZ
                 GameController.Instance == null
                     ? 5f
                     : GameController.Instance.IceCreamHitStunDuration;
-            targetPlayer.ApplyStun(stunDuration);
+            targetPlayer.ApplyIceCreamHit(recipe, stunDuration, true);
+            if (AudioController.Instance != null)
+            {
+                AudioController.Instance.PlayHitByIceCream();
+            }
+
+            DropReturnedIceCream(targetPlayer);
             Destroy(gameObject);
+        }
+
+        private void DropReturnedIceCream(PlayerController targetPlayer)
+        {
+            if (recipe == null || targetPlayer == null)
+            {
+                return;
+            }
+
+            GameObject prefab =
+                GameController.Instance == null
+                    ? null
+                    : GameController.Instance.GetRecipeDisplayPrefab(recipe);
+            Vector3 position = targetPlayer.transform.position +
+                targetPlayer.transform.forward * 1.4f;
+            if (GameController.Instance != null &&
+                GameController.Instance.Ground != null)
+            {
+                position = GameController.Instance.Ground.SnapToGround(
+                    position,
+                    0.6f);
+            }
+
+            if (prefab == null)
+            {
+                return;
+            }
+
+            GameObject dropped = Instantiate(
+                prefab,
+                position,
+                Quaternion.identity);
+            dropped.name = recipe.DisplayName;
+            FullIceCreamPickup pickup =
+                dropped.GetComponent<FullIceCreamPickup>();
+            if (pickup == null)
+            {
+                pickup = dropped.AddComponent<FullIceCreamPickup>();
+            }
+
+            pickup.Configure(recipe);
         }
 
         private static void DropIngredientNearCustomer(

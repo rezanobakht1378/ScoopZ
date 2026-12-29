@@ -117,13 +117,6 @@ namespace ScoopZ.Editor
                 EditorUtility.SetDirty(image);
             }
 
-            RectTransform rect = timerObject.GetComponent<RectTransform>();
-            if (rect != null)
-            {
-                rect.sizeDelta = new Vector2(320f, 180f);
-                EditorUtility.SetDirty(rect);
-            }
-
             SpriteSheetAnimator animator =
                 timerObject.GetComponent<SpriteSheetAnimator>();
             if (animator != null && sheet != null)

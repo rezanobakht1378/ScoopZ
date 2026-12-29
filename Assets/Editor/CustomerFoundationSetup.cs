@@ -153,31 +153,6 @@ namespace ScoopZ.Editor
                 }
             }
 
-            GameObject baseMesh =
-                AssetDatabase.LoadAssetAtPath<GameObject>(BaseMeshPath);
-            if (baseMesh == null)
-            {
-                Debug.LogError(
-                    $"Customer setup could not load '{BaseMeshPath}'.");
-                return;
-            }
-
-            GameObject baseMeshInstance =
-                PrefabUtility.InstantiatePrefab(baseMesh) as GameObject;
-            if (baseMeshInstance == null)
-            {
-                Debug.LogError(
-                    $"Customer setup could not instantiate '{BaseMeshPath}'.");
-                return;
-            }
-
-            baseMeshInstance.name = "Base_Mesh";
-            baseMeshInstance.transform.SetParent(
-                customer.transform,
-                false);
-            baseMeshInstance.transform.localPosition =
-                new Vector3(0f, -1f, 0f);
-
             CapsuleCollider collider =
                 customer.GetComponent<CapsuleCollider>();
             if (collider == null)

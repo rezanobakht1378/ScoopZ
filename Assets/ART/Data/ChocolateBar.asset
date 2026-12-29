@@ -15,5 +15,5 @@ MonoBehaviour:
   ingredientId: ChocolateBar
   displayName: ChocolateBar
   category: 1
-  color: {r: 0.32, g: 0.16, b: 0.08, a: 1}
+  color: {r: 0.18, g: 0.06, b: 0.02, a: 1}
   icon: {fileID: 2800000, guid: 4abbb2da9393f8744aac5c59f6171565, type: 3}

@@ -51,7 +51,7 @@ namespace ScoopZ
 
             if (iconRenderer == null)
             {
-                iconRenderer = gameObject.AddComponent<SpriteRenderer>();
+                return;
             }
 
             if (icon != null)

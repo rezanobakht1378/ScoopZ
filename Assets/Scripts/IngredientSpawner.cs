@@ -116,6 +116,7 @@ namespace ScoopZ
             }
 
             position = ClampToIngredientArea(position);
+            position = SnapToSpawnHeight(position);
             ingredient.transform.SetPositionAndRotation(
                 position,
                 Quaternion.identity);
@@ -183,11 +184,16 @@ namespace ScoopZ
 
         private void Start()
         {
-            ReconcileRequirements();
         }
 
         private void Update()
         {
+            if (GameController.Instance == null ||
+                !GameController.Instance.IsMatchActive)
+            {
+                return;
+            }
+
             ReconcileRequirements();
         }
 
@@ -553,6 +559,17 @@ namespace ScoopZ
             }
 
             return candidate;
+        }
+
+        private Vector3 SnapToSpawnHeight(Vector3 worldPosition)
+        {
+            if (arenaGround != null)
+            {
+                return arenaGround.SnapToGround(worldPosition, spawnHeight);
+            }
+
+            worldPosition.y = spawnHeight;
+            return worldPosition;
         }
 
         private Vector3 ClampToIngredientArea(Vector3 worldPosition)

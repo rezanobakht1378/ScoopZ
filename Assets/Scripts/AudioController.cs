@@ -13,6 +13,7 @@ namespace ScoopZ
         [SerializeField] private AudioMixerGroup voiceGroup;
         [SerializeField] private AudioMixerGroup sfxGroup;
         [SerializeField] private AudioClip matchBackground;
+        [SerializeField] private AudioClip menuBackground;
         [SerializeField] private AudioClip[] customerIntroClips;
         [SerializeField] private AudioClip[] goodFeedbackClips;
         [SerializeField] private AudioClip[] badFeedbackClips;
@@ -23,6 +24,8 @@ namespace ScoopZ
         [SerializeField] private AudioClip toppingHitClip;
         [SerializeField] private AudioClip swatchHitClip;
         [SerializeField] private AudioClip fullIceCreamHitClip;
+        [SerializeField] private AudioClip hitEffectClip;
+        [SerializeField] private AudioClip hitByIceCreamClip;
         [SerializeField] [Range(0f, 1f)] private float musicVolume = 0.7f;
         [SerializeField] [Range(0f, 1f)] private float voiceVolume = 1f;
         [SerializeField] [Range(0f, 1f)] private float sfxVolume = 1f;
@@ -69,7 +72,7 @@ namespace ScoopZ
 
         private void Start()
         {
-            PlayMatchBackground();
+            PlayMenuBackground();
         }
 
         private void OnDestroy()
@@ -82,12 +85,39 @@ namespace ScoopZ
 
         public void PlayMatchBackground()
         {
-            if (musicSource == null || matchBackground == null)
+            PlayMusic(matchBackground);
+        }
+
+        public void PlayMenuBackground()
+        {
+            PlayMusic(menuBackground);
+        }
+
+        public void StopMenuBackground()
+        {
+            if (musicSource == null ||
+                menuBackground == null ||
+                musicSource.clip != menuBackground)
             {
                 return;
             }
 
-            musicSource.clip = matchBackground;
+            musicSource.Stop();
+        }
+
+        private void PlayMusic(AudioClip clip)
+        {
+            if (musicSource == null || clip == null)
+            {
+                return;
+            }
+
+            if (musicSource.clip != clip)
+            {
+                musicSource.Stop();
+                musicSource.clip = clip;
+            }
+
             musicSource.loop = true;
             musicSource.volume = musicVolume;
             if (!musicSource.isPlaying)
@@ -177,6 +207,19 @@ namespace ScoopZ
         public void PlayFullIceCreamHit()
         {
             PlayClip(sfxSource, fullIceCreamHitClip, sfxVolume);
+        }
+
+        public void PlayHitEffect()
+        {
+            PlayClip(sfxSource, hitEffectClip, sfxVolume);
+        }
+
+        public void PlayHitByIceCream()
+        {
+            AudioClip clip = hitByIceCreamClip != null
+                ? hitByIceCreamClip
+                : fullIceCreamHitClip;
+            PlayClip(sfxSource, clip, sfxVolume);
         }
 
         private void EnsureSources()

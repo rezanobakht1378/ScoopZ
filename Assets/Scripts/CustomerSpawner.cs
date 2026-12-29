@@ -104,6 +104,11 @@ namespace ScoopZ
             characterPrefabs = prefabs;
         }
 
+        public void BeginMatch()
+        {
+            nextSpawnTime = Time.time;
+        }
+
         public void ResetSpawner()
         {
             resetting = true;
@@ -139,6 +144,12 @@ namespace ScoopZ
 
         private void Update()
         {
+            if (GameController.Instance == null ||
+                !GameController.Instance.IsMatchActive)
+            {
+                return;
+            }
+
             activeCustomers.RemoveAll(customer => customer == null);
 
             if (activeCustomers.Count >= maximumActiveCustomers ||
@@ -172,14 +183,7 @@ namespace ScoopZ
 
             CustomerController customer = TakeCustomer(spawnPosition);
             customer.name = $"Customer {nextCustomerId + 1}";
-            if (characterPrefabs != null &&
-                characterPrefabs.Length > 0)
-            {
-                GameObject characterPrefab =
-                    characterPrefabs[
-                        nextCustomerId % characterPrefabs.Length];
-                customer.ConfigureCharacter(characterPrefab);
-            }
+            AssignCharacterFromList(customer, nextCustomerId);
             customer.ConfigureField(fieldMap, customerAreaScale, this);
             customer.ConfigureGround(arenaGround);
             customer.Initialize(
@@ -238,7 +242,27 @@ namespace ScoopZ
                     Quaternion.identity,
                     spawnParent);
             customer.LeavingArena += HandleCustomerLeaving;
+            AssignCharacterFromList(
+                customer,
+                pooledCustomers.Count + activeCustomers.Count);
             return customer;
+        }
+
+        private void AssignCharacterFromList(
+            CustomerController customer,
+            int characterIndex)
+        {
+            if (customer == null ||
+                characterPrefabs == null ||
+                characterPrefabs.Length == 0)
+            {
+                return;
+            }
+
+            GameObject characterPrefab =
+                characterPrefabs[
+                    Mathf.Abs(characterIndex) % characterPrefabs.Length];
+            customer.ConfigureCharacter(characterPrefab);
         }
 
         private void PrewarmPool()

@@ -1,4 +1,3 @@
-using TMPro;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.Serialization;
@@ -21,6 +20,13 @@ namespace ScoopZ
         [SerializeField] private Transform playerTwoBase;
         [SerializeField] private PlayerIdentityIcon playerOneIcon;
         [SerializeField] private PlayerIdentityIcon playerTwoIcon;
+        [SerializeField] private GameObject playerVisualPrefab;
+        [SerializeField] private Vector3 playerVisualLocalPosition =
+            Vector3.zero;
+        [SerializeField] private Vector3 playerVisualLocalEuler =
+            Vector3.zero;
+        [SerializeField] private float playerVisualScale = 1f;
+        [SerializeField] private RuntimeAnimatorController playerWalkController;
 
         [Header("Systems")]
         [SerializeField] private MatchTimer matchTimer;
@@ -43,8 +49,9 @@ namespace ScoopZ
         [SerializeField] private RecipeDisplayEntry[] recipeDisplays;
 
         [Header("Match")]
-        [SerializeField] private float matchDuration = 180f;
+        [SerializeField] private float matchDuration = 120f;
         [SerializeField] private float overtimeDuration = 60f;
+        [SerializeField] private float warmupStartSeconds = 30f;
 
         [Header("Arena")]
         [SerializeField] private Vector2 arenaMin = new Vector2(-18f, -18f);
@@ -71,11 +78,14 @@ namespace ScoopZ
         [Header("Player Rules")]
         [SerializeField] private float playerMoveSpeed = 5f;
         [SerializeField] private float pickupDistance = 3f;
-        [SerializeField] private TMP_FontAsset pickupPromptFont;
         [SerializeField] private float pickupPromptHeight = 0.45f;
-        [SerializeField] private float pickupPromptFontSize = 3.2f;
-        [SerializeField] private Color pickupPromptColor =
-            new Color(1f, 0.97f, 0.82f, 1f);
+        [SerializeField] private Sprite pickupKeyboardPlayerOne;
+        [SerializeField] private Sprite pickupKeyboardPlayerTwo;
+        [SerializeField] private Sprite pickupJoystick;
+        [SerializeField] private Sprite pickupSlash;
+        [SerializeField] private Texture2D bananaSplash;
+        [SerializeField] private Texture2D chocolateSplash;
+        [SerializeField] private Texture2D strawberrySplash;
         [SerializeField] private float projectileSpeed = 18f;
         [SerializeField] private float lookYawSpeed = 90f;
         [SerializeField] private float lookPitchSpeed = 90f;
@@ -94,6 +104,9 @@ namespace ScoopZ
         [SerializeField] private float iceCreamHitStunDuration = 5f;
 
         private IceCreamRecipe lastRecipe;
+        private bool matchActive;
+
+        public bool IsMatchActive => matchActive;
 
         public PlayerController PlayerOne => playerOne;
         public PlayerController PlayerTwo => playerTwo;
@@ -104,6 +117,35 @@ namespace ScoopZ
         public IngredientSpawner Ingredients => ingredientSpawner;
         public ArenaGround Ground => arenaGround;
         public float IceCreamHitStunDuration => iceCreamHitStunDuration;
+        public float WarmupStartSeconds =>
+            Mathf.Max(0f, warmupStartSeconds);
+        public bool IsPanAttackPlaying
+        {
+            get
+            {
+                if (customerSpawner == null)
+                {
+                    return false;
+                }
+
+                var customers = customerSpawner.ActiveCustomers;
+                if (customers == null)
+                {
+                    return false;
+                }
+
+                for (int i = 0; i < customers.Count; i++)
+                {
+                    CustomerController customer = customers[i];
+                    if (customer != null && customer.IsPanAttacking)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+        }
 
         public GameObject GetRecipeDisplayPrefab(IceCreamRecipe recipe)
         {
@@ -157,9 +199,102 @@ namespace ScoopZ
             ApplyLookSettings(playerOneCamera);
             ApplyLookSettings(playerTwoCamera);
             ApplyPromptCameraMasks();
+            ApplyPlayerVisuals();
             ApplyIdentityIcons();
             EnableCameraPostProcessing(playerOneCamera);
             EnableCameraPostProcessing(playerTwoCamera);
+        }
+
+        public void StartMatch()
+        {
+            if (matchActive)
+            {
+                return;
+            }
+
+            matchActive = true;
+            if (matchTimer != null)
+            {
+                matchTimer.StartMainMatch();
+            }
+
+            if (audioController != null)
+            {
+                audioController.PlayMatchBackground();
+            }
+
+            if (customerSpawner != null)
+            {
+                customerSpawner.BeginMatch();
+            }
+        }
+
+        public Texture2D GetSplashTexture(IngredientDefinition swatch)
+        {
+            string swatchId =
+                swatch == null ? string.Empty : swatch.IngredientId;
+            string swatchName =
+                swatch == null ? "none" : swatch.DisplayName;
+            Texture2D splash = bananaSplash;
+            string splashName = "Banana Spalsh";
+            string reason =
+                "defaulted to banana because the hit swatch was empty or not chocolate/strawberry";
+
+            if (swatch != null &&
+                IsSwatch(swatch, "Chocolate"))
+            {
+                splash = chocolateSplash;
+                splashName = "Chocolate Splash";
+                reason = "hit swatch id/name matched Chocolate";
+            }
+            else if (swatch != null &&
+                     IsSwatch(swatch, "Strawberry"))
+            {
+                splash = strawberrySplash;
+                splashName = "Strawberry Spalsh";
+                reason = "hit swatch id/name matched Strawberry";
+            }
+            else if (swatch != null &&
+                     IsSwatch(swatch, "Banana"))
+            {
+                splash = bananaSplash;
+                splashName = "Banana Spalsh";
+                reason = "hit swatch id/name matched Banana";
+            }
+
+            Debug.Log(
+                "Splash select: swatchId='" + swatchId +
+                "', swatchName='" + swatchName +
+                "', texture='" + splashName +
+                "', assigned=" + (splash != null) +
+                ", reason=" + reason +
+                ". bananaSplash=" + DescribeTexture(bananaSplash) +
+                ", chocolateSplash=" + DescribeTexture(chocolateSplash) +
+                ", strawberrySplash=" + DescribeTexture(strawberrySplash),
+                this);
+            return splash;
+        }
+
+        private static bool IsSwatch(
+            IngredientDefinition swatch,
+            string expected)
+        {
+            return string.Equals(
+                       swatch.IngredientId,
+                       expected,
+                       System.StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(
+                       swatch.DisplayName,
+                       expected,
+                       System.StringComparison.OrdinalIgnoreCase) ||
+                   swatch.DisplayName.IndexOf(
+                       expected,
+                       System.StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private static string DescribeTexture(Texture2D texture)
+        {
+            return texture == null ? "MISSING" : texture.name;
         }
 
         private void OnDestroy()
@@ -333,6 +468,110 @@ namespace ScoopZ
             }
         }
 
+        private void ApplyPlayerVisuals()
+        {
+            EnsurePlayerVisual(playerOne, 1);
+            EnsurePlayerVisual(playerTwo, 2);
+            ApplyBodyCameraMasks();
+        }
+
+        private void EnsurePlayerVisual(
+            PlayerController player,
+            int playerId)
+        {
+            if (player == null)
+            {
+                return;
+            }
+
+            Transform existing = player.transform.Find("Player Visual");
+            GameObject visual = existing == null
+                ? null
+                : existing.gameObject;
+            if (visual == null)
+            {
+                if (playerVisualPrefab == null)
+                {
+                    Debug.LogError(
+                        "Player " + playerId +
+                        " visual prefab is missing, so no body was created.",
+                        this);
+                    return;
+                }
+
+                visual = Instantiate(playerVisualPrefab, player.transform);
+            }
+            visual.name = "Player Visual";
+            visual.transform.localPosition = playerVisualLocalPosition;
+            visual.transform.localRotation =
+                Quaternion.Euler(playerVisualLocalEuler);
+            visual.transform.localScale =
+                Vector3.one * Mathf.Max(0.01f, playerVisualScale);
+
+            int layer = LayerMask.NameToLayer(
+                playerId == 2 ? "Player 2 Body" : "Player 1 Body");
+            if (layer >= 0)
+            {
+                SetLayerRecursively(visual.transform, layer);
+            }
+
+            Animator animator = visual.GetComponent<Animator>();
+            if (animator == null)
+            {
+                animator = visual.GetComponentInChildren<Animator>(true);
+            }
+
+            if (animator == null)
+            {
+                animator = visual.AddComponent<Animator>();
+            }
+
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            if (playerWalkController != null)
+            {
+                animator.runtimeAnimatorController = playerWalkController;
+            }
+
+            PlayerVisualAnimator visualAnimator =
+                visual.GetComponent<PlayerVisualAnimator>();
+            if (visualAnimator == null)
+            {
+                visualAnimator =
+                    visual.AddComponent<PlayerVisualAnimator>();
+            }
+
+            visualAnimator.Configure(
+                animator,
+                player.GetComponent<PlayerInputHandler>(),
+                player,
+                playerWalkController);
+        }
+
+        private void ApplyBodyCameraMasks()
+        {
+            int playerOneLayer = LayerMask.NameToLayer("Player 1 Body");
+            int playerTwoLayer = LayerMask.NameToLayer("Player 2 Body");
+            if (playerOneCamera != null && playerOneLayer >= 0)
+            {
+                playerOneCamera.cullingMask &= ~(1 << playerOneLayer);
+            }
+
+            if (playerTwoCamera != null && playerTwoLayer >= 0)
+            {
+                playerTwoCamera.cullingMask &= ~(1 << playerTwoLayer);
+            }
+        }
+
+        private static void SetLayerRecursively(Transform root, int layer)
+        {
+            root.gameObject.layer = layer;
+            for (int i = 0; i < root.childCount; i++)
+            {
+                SetLayerRecursively(root.GetChild(i), layer);
+            }
+        }
+
         private void ApplyPromptCameraMasks()
         {
             int playerOneLayer = LayerMask.NameToLayer("Player 1 Prompt");
@@ -358,11 +597,13 @@ namespace ScoopZ
             if (pickup != null)
             {
                 pickup.ApplyPickupDistance(pickupDistance);
-                pickup.ApplyPromptSettings(
-                    pickupPromptFont,
-                    pickupPromptHeight,
-                    pickupPromptFontSize,
-                    pickupPromptColor);
+                pickup.ApplyPromptHeight(pickupPromptHeight);
+                pickup.ApplyPromptSprites(
+                    player.PlayerId == 1
+                        ? pickupKeyboardPlayerOne
+                        : pickupKeyboardPlayerTwo,
+                    pickupJoystick,
+                    pickupSlash);
             }
 
             WeaponController weapon =

@@ -25,12 +25,16 @@ namespace ScoopZ
         private int dashCharges;
         private float stunTimer;
         private float hitDebuffTimer;
+        private IngredientDefinition dirtySwatch;
+        private bool splashWaitingForPanAttack;
 
         public bool IsDashing => dashTimer > 0f;
         public bool IsHitDebuffed => hitDebuffTimer > 0f;
         public bool IsStunned => stunTimer > 0f;
         public bool ShowsDirtyOverlay =>
-            hitDebuffTimer > 0f || stunTimer > 0f;
+            !splashWaitingForPanAttack &&
+            (hitDebuffTimer > 0f || stunTimer > 0f);
+        public IngredientDefinition DirtySwatch => dirtySwatch;
         public int PlayerId => playerId;
         public int DashCharges => dashCharges;
         public int MaxDashCharges => maxDashCharges;
@@ -81,6 +85,27 @@ namespace ScoopZ
             hitDebuffTimer = Mathf.Max(hitDebuffTimer, duration);
         }
 
+        public void ApplyIceCreamHit(
+            IceCreamRecipe recipe,
+            float duration)
+        {
+            ApplyIceCreamHit(recipe, duration, false);
+        }
+
+        public void ApplyIceCreamHit(
+            IceCreamRecipe recipe,
+            float duration,
+            bool waitForPanAttack)
+        {
+            ApplyStun(duration);
+            ApplyHitDebuff(duration);
+            dirtySwatch = recipe == null ? null : recipe.BaseIngredient;
+            splashWaitingForPanAttack =
+                waitForPanAttack &&
+                GameController.Instance != null &&
+                GameController.Instance.IsPanAttackPlaying;
+        }
+
         private void Awake()
         {
             characterController = GetComponent<CharacterController>();
@@ -103,9 +128,21 @@ namespace ScoopZ
 
             inputHandler.ReadInput();
 
+            if (GameController.Instance == null ||
+                !GameController.Instance.IsMatchActive)
+            {
+                return;
+            }
+
             stunTimer = Mathf.Max(0f, stunTimer - Time.deltaTime);
             hitDebuffTimer =
                 Mathf.Max(0f, hitDebuffTimer - Time.deltaTime);
+            if (splashWaitingForPanAttack &&
+                (GameController.Instance == null ||
+                 !GameController.Instance.IsPanAttackPlaying))
+            {
+                splashWaitingForPanAttack = false;
+            }
 
             if (inputHandler.DashPressed &&
                 dashCharges > 0 &&

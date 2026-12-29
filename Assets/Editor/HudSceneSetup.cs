@@ -15,11 +15,6 @@ namespace ScoopZ.Editor
         private const string MarkerTexturePath =
             "Assets/ART/Textures/Minimap Marker.png";
 
-        static HudSceneSetup()
-        {
-            EditorApplication.delayCall += Setup;
-        }
-
         [MenuItem("ScoopZ/Setup Scene HUD")]
         public static void Setup()
         {
@@ -27,46 +22,6 @@ namespace ScoopZ.Editor
             {
                 return;
             }
-
-            if (GameObject.Find("HUD Canvas") != null &&
-                GameObject.Find("Minimap Field Points") != null)
-            {
-                return;
-            }
-
-            EnsureCircleTexture(
-                GroundTexturePath,
-                new Color(0.93f, 0.89f, 0.76f, 1f));
-            EnsureCircleTexture(MarkerTexturePath, Color.white);
-
-            MinimapFieldMap fieldMap = EnsureFieldPoints();
-            Canvas canvas = EnsureCanvas();
-            EnsureSplitter(canvas.transform);
-            EnsureTimer(canvas.transform);
-
-            SetupPlayerHud(
-                canvas.transform,
-                "Player 1",
-                1,
-                fieldMap,
-                "Assets/ART/Textures/Player 1 Panel Sprite Sheet.png",
-                "Assets/ART/Textures/Player 1 Dash.png",
-                "Assets/ART/Textures/Player 1 Map Frame.png",
-                "Assets/ART/Textures/Player 1 N Pole .png");
-            SetupPlayerHud(
-                canvas.transform,
-                "Player 2",
-                2,
-                fieldMap,
-                "Assets/ART/Textures/Player 2 Panel Sprite Sheet.png",
-                "Assets/ART/Textures/Player 2 Dash.png",
-                "Assets/ART/Textures/Player 2 Map Frame.png",
-                "Assets/ART/Textures/Player 2 N Pole.png");
-
-            EditorSceneManager.MarkSceneDirty(
-                EditorSceneManager.GetActiveScene());
-            EditorSceneManager.SaveOpenScenes();
-            AssetDatabase.SaveAssets();
         }
 
         private static MinimapFieldMap EnsureFieldPoints()
@@ -246,7 +201,6 @@ namespace ScoopZ.Editor
                 dashPath,
                 out Text scoreText,
                 out RawImage[] dashImages,
-                out Text prompt,
                 out RawImage baseSwatch,
                 out RawImage toppingSwatch);
             CreateMinimap(
@@ -269,7 +223,6 @@ namespace ScoopZ.Editor
                     dashImages,
                     overlay,
                     reticle,
-                    prompt,
                     baseSwatch,
                     toppingSwatch);
                 EditorUtility.SetDirty(hudController);
@@ -285,7 +238,6 @@ namespace ScoopZ.Editor
             string dashPath,
             out Text scoreText,
             out RawImage[] dashImages,
-            out Text prompt,
             out RawImage baseSwatch,
             out RawImage toppingSwatch)
         {
@@ -360,17 +312,6 @@ namespace ScoopZ.Editor
                 new Vector2(0f, 0f),
                 new Vector2(150f, -18f),
                 new Vector2(16f, 16f));
-            prompt = EnsureText(
-                panelImage.transform,
-                "Pickup Prompt",
-                string.Empty,
-                16,
-                TextAnchor.MiddleLeft,
-                new Vector2(0f, 0f),
-                new Vector2(0f, 0f),
-                new Vector2(120f, -40f),
-                new Vector2(240f, 22f));
-            prompt.enabled = false;
 
             return panelImage.rectTransform;
         }

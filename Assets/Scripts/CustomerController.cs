@@ -38,6 +38,11 @@ namespace ScoopZ
         [SerializeField] private float fallbackDanceDuration = 2f;
         [SerializeField] private float fallbackPanAttackDuration = 1.87f;
         [SerializeField] private float turnSpeed = 8f;
+        [SerializeField] private Sprite hitEffectSprite;
+        [SerializeField] private Vector3 hitEffectOffset =
+            new Vector3(0f, 2.45f, 0f);
+        [SerializeField] private float hitEffectSize = 0.7f;
+        [SerializeField] private float hitEffectDuration = 0.55f;
         [SerializeField] private MinimapFieldMap fieldMap;
         [SerializeField] private float fieldAreaScale = 1f;
         [SerializeField] private ArenaGround arenaGround;
@@ -65,6 +70,9 @@ namespace ScoopZ
         private float orbitAngle;
         private int rejectShooterPlayerId;
         private string currentActionState;
+        private SpriteRenderer hitEffectRenderer;
+        private float hitEffectEndTime;
+        private Transform panAttackLookTarget;
 
         public int CustomerId => customerId;
         public State CurrentState => state;
@@ -72,6 +80,8 @@ namespace ScoopZ
         public CustomerOrder CurrentOrder => currentOrder;
         public bool IsResponding =>
             state == State.RespondingToOtherPlayer;
+        public bool IsPanAttacking =>
+            state == State.PanAttacking;
 
         public event Action<CustomerController> LeavingArena;
 
@@ -81,6 +91,8 @@ namespace ScoopZ
             {
                 return;
             }
+
+            RemovePlaceholderMesh();
 
             if (configuredCharacterPrefab == characterPrefab &&
                 characterVisual != null)
@@ -93,13 +105,6 @@ namespace ScoopZ
             {
                 characterVisual.SetActive(false);
                 Destroy(characterVisual);
-            }
-
-            if (baseMesh != null)
-            {
-                baseMesh.gameObject.SetActive(false);
-                Destroy(baseMesh.gameObject);
-                baseMesh = null;
             }
 
             configuredCharacterPrefab = characterPrefab;
@@ -124,7 +129,36 @@ namespace ScoopZ
             }
 
             DisableNestedCustomerLogic();
+            RemovePlaceholderMesh();
             PlayWalkAnimation();
+        }
+
+        private void RemovePlaceholderMesh()
+        {
+            if (baseMesh != null)
+            {
+                baseMesh.gameObject.SetActive(false);
+                Destroy(baseMesh.gameObject);
+                baseMesh = null;
+            }
+
+            for (int i = transform.childCount - 1; i >= 0; i--)
+            {
+                Transform child = transform.GetChild(i);
+                if (child == null || child.name != "Base_Mesh")
+                {
+                    continue;
+                }
+
+                if (characterVisual != null &&
+                    child.IsChildOf(characterVisual.transform))
+                {
+                    continue;
+                }
+
+                child.gameObject.SetActive(false);
+                Destroy(child.gameObject);
+            }
         }
 
         public void ConfigureField(
@@ -157,9 +191,15 @@ namespace ScoopZ
             responseTarget = null;
             responseTargetPlayerId = 0;
             rejectShooterPlayerId = 0;
+            panAttackLookTarget = null;
             actionEndTime = 0f;
             HideOrderDisplay();
+            if (hitEffectRenderer != null)
+            {
+                hitEffectRenderer.gameObject.SetActive(false);
+            }
             HideAngryEffect();
+            RemovePlaceholderMesh();
             PlayWalkAnimation();
             state = State.Spawning;
         }
@@ -187,6 +227,13 @@ namespace ScoopZ
             animator.applyRootMotion = false;
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             animator.enabled = true;
+            if (!animator.isActiveAndEnabled ||
+                !animator.gameObject.activeInHierarchy)
+            {
+                KeepVisualPlanted();
+                return;
+            }
+
             animator.Play(stateName, 0, 0f);
             animator.Update(0f);
             KeepVisualPlanted();
@@ -386,6 +433,25 @@ namespace ScoopZ
             BeginPanAttack();
         }
 
+        public void ShowHitEffect()
+        {
+            EnsureHitEffect();
+            if (hitEffectRenderer == null)
+            {
+                return;
+            }
+
+            hitEffectRenderer.sprite = hitEffectSprite;
+            hitEffectRenderer.enabled = hitEffectSprite != null;
+            hitEffectRenderer.gameObject.SetActive(hitEffectSprite != null);
+            hitEffectEndTime = Time.time + Mathf.Max(0.05f, hitEffectDuration);
+            UpdateHitEffect();
+            if (AudioController.Instance != null)
+            {
+                AudioController.Instance.PlayHitEffect();
+            }
+        }
+
         public void BeginResponse(
             Transform target,
             int targetPlayerId,
@@ -452,12 +518,15 @@ namespace ScoopZ
 
         private void Update()
         {
-            if (!isInitialized)
+            if (!isInitialized ||
+                GameController.Instance == null ||
+                !GameController.Instance.IsMatchActive)
             {
                 return;
             }
 
             UpdateAngryEffect();
+            UpdateHitEffect();
             KeepVisualPlanted();
             SnapToGround();
 
@@ -474,6 +543,7 @@ namespace ScoopZ
 
             if (state == State.PanAttacking)
             {
+                FacePanAttackTarget();
                 if (ActionFinished())
                 {
                     PlayWalkAnimation();
@@ -832,8 +902,99 @@ namespace ScoopZ
             actionEndTime = Time.time + duration;
         }
 
+        private void FacePanAttackTarget()
+        {
+            if (panAttackLookTarget == null &&
+                GameController.Instance != null)
+            {
+                PlayerController shooter =
+                    GameController.Instance.GetPlayer(rejectShooterPlayerId);
+                panAttackLookTarget =
+                    shooter == null ? null : shooter.transform;
+            }
+
+            if (panAttackLookTarget == null)
+            {
+                return;
+            }
+
+            Vector3 direction =
+                panAttackLookTarget.position - transform.position;
+            direction.y = 0f;
+            if (direction.sqrMagnitude <= 0.0001f)
+            {
+                return;
+            }
+
+            transform.rotation = Quaternion.Slerp(
+                transform.rotation,
+                Quaternion.LookRotation(direction.normalized),
+                turnSpeed * Time.deltaTime);
+        }
+
+        private void EnsureHitEffect()
+        {
+            if (hitEffectRenderer != null)
+            {
+                return;
+            }
+
+            GameObject effectObject = new GameObject("Hit Effect");
+            effectObject.transform.SetParent(transform, false);
+            effectObject.transform.localPosition = hitEffectOffset;
+            hitEffectRenderer = effectObject.AddComponent<SpriteRenderer>();
+            hitEffectRenderer.sortingOrder = 25;
+            effectObject.SetActive(false);
+        }
+
+        private void UpdateHitEffect()
+        {
+            if (hitEffectRenderer == null)
+            {
+                return;
+            }
+
+            if (Time.time >= hitEffectEndTime ||
+                hitEffectSprite == null)
+            {
+                hitEffectRenderer.gameObject.SetActive(false);
+                return;
+            }
+
+            hitEffectRenderer.transform.localPosition = hitEffectOffset;
+            hitEffectRenderer.sprite = hitEffectSprite;
+            Vector2 spriteSize = hitEffectSprite.bounds.size;
+            float largest = Mathf.Max(spriteSize.x, spriteSize.y);
+            float scale = largest <= 0.0001f
+                ? hitEffectSize
+                : hitEffectSize / largest;
+            hitEffectRenderer.transform.localScale = Vector3.one * scale;
+
+            Camera facingCamera = Camera.main;
+            if (GameController.Instance != null)
+            {
+                PlayerController playerOne = GameController.Instance.PlayerOne;
+                if (playerOne != null)
+                {
+                    Camera playerCamera =
+                        playerOne.GetComponentInChildren<Camera>();
+                    if (playerCamera != null)
+                    {
+                        facingCamera = playerCamera;
+                    }
+                }
+            }
+
+            if (facingCamera != null)
+            {
+                hitEffectRenderer.transform.rotation =
+                    facingCamera.transform.rotation;
+            }
+        }
+
         private void BeginPanAttack()
         {
+            panAttackLookTarget = null;
             currentActionState = "Pan Attack";
             PlayAnimatorState(currentActionState);
             float duration =

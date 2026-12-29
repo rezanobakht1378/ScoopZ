@@ -1,4 +1,3 @@
-using TMPro;
 using UnityEngine;
 
 namespace ScoopZ
@@ -11,17 +10,22 @@ namespace ScoopZ
         [SerializeField] private PlayerController playerController;
         [SerializeField] private Camera playerCamera;
         [SerializeField] private float pickupDistance = 5f;
-        [SerializeField] private TMP_FontAsset pickupPromptFont;
         [SerializeField] private float pickupPromptHeight = 0.45f;
-        [SerializeField] private float pickupPromptFontSize = 3.2f;
-        [SerializeField] private Color pickupPromptColor =
-            new Color(1f, 0.97f, 0.82f, 1f);
+        [SerializeField] private Sprite keyboardPromptSprite;
+        [SerializeField] private Sprite joystickPromptSprite;
+        [SerializeField] private Sprite slashPromptSprite;
+        [SerializeField] private float promptIconSize = 0.55f;
+        [SerializeField] private float promptSlashSize = 0.42f;
+        [SerializeField] private float promptIconSpacing = 0.62f;
 
         private Transform promptRoot;
-        private TextMeshPro promptText;
+        private SpriteRenderer keyboardPrompt;
+        private SpriteRenderer slashPrompt;
+        private SpriteRenderer joystickPrompt;
 
         public bool CanCollect { get; private set; }
         public IngredientPickup CurrentCollectable { get; private set; }
+        public FullIceCreamPickup CurrentIceCream { get; private set; }
         public string PickupKeyName =>
             inputHandler == null
                 ? "E"
@@ -44,17 +48,32 @@ namespace ScoopZ
             pickupDistance = distance;
         }
 
-        public void ApplyPromptSettings(
-            TMP_FontAsset font,
-            float height,
-            float fontSize,
-            Color color)
+        public void ApplyPromptHeight(float height)
         {
-            pickupPromptFont = font;
             pickupPromptHeight = Mathf.Max(0.05f, height);
-            pickupPromptFontSize = Mathf.Max(0.5f, fontSize);
-            pickupPromptColor = color;
-            ApplyPromptStyle();
+        }
+
+        public void ApplyPromptSprites(
+            Sprite keyboardSprite,
+            Sprite joystickSprite,
+            Sprite slashSprite)
+        {
+            if (keyboardSprite != null)
+            {
+                keyboardPromptSprite = keyboardSprite;
+            }
+
+            if (joystickSprite != null)
+            {
+                joystickPromptSprite = joystickSprite;
+            }
+
+            if (slashSprite != null)
+            {
+                slashPromptSprite = slashSprite;
+            }
+
+            ApplyPromptVisuals();
         }
 
         private void Awake()
@@ -92,12 +111,31 @@ namespace ScoopZ
                 return;
             }
 
+            if (GameController.Instance == null ||
+                !GameController.Instance.IsMatchActive)
+            {
+                HidePrompt();
+                CurrentCollectable = null;
+                CurrentIceCream = null;
+                CanCollect = false;
+                return;
+            }
+
             inputHandler.ReadInput();
-            CurrentCollectable = FindCollectable();
-            CanCollect = CurrentCollectable != null;
+            FindCollectables();
+            CanCollect =
+                CurrentCollectable != null || CurrentIceCream != null;
             RefreshWorldPrompt();
             if (!inputHandler.PickupPressed)
             {
+                return;
+            }
+
+            if (CurrentIceCream != null)
+            {
+                WeaponController weapon =
+                    GetComponent<WeaponController>();
+                CurrentIceCream.TryCollect(weapon);
                 return;
             }
 
@@ -111,14 +149,19 @@ namespace ScoopZ
 
         private void LateUpdate()
         {
+            Transform target = CurrentIceCream != null
+                ? CurrentIceCream.transform
+                : CurrentCollectable == null
+                    ? null
+                    : CurrentCollectable.transform;
             if (promptRoot == null ||
                 !promptRoot.gameObject.activeSelf ||
-                CurrentCollectable == null)
+                target == null)
             {
                 return;
             }
 
-            PlacePrompt(CurrentCollectable);
+            PlacePrompt(target);
         }
 
         private void OnDisable()
@@ -126,66 +169,83 @@ namespace ScoopZ
             HidePrompt();
         }
 
-        private IngredientPickup FindCollectable()
+        private void FindCollectables()
         {
+            CurrentCollectable = null;
+            CurrentIceCream = null;
             Collider[] colliders =
                 Physics.OverlapSphere(
-                    playerCamera.transform.position,
-                    pickupDistance);
-            IngredientPickup nearestPickup = null;
+                    transform.position,
+                    pickupDistance,
+                    ~0,
+                    QueryTriggerInteraction.Collide);
             float nearestDistance = float.MaxValue;
+            WeaponController weapon = GetComponent<WeaponController>();
 
             foreach (Collider collider in colliders)
             {
                 IngredientPickup pickup =
                     collider.GetComponentInParent<IngredientPickup>();
-                if (pickup == null)
+                if (pickup != null)
                 {
-                    continue;
+                    IngredientIdentity identity =
+                        pickup.GetComponent<IngredientIdentity>();
+                    if (identity != null &&
+                        inventory.CanAdd(identity.Definition))
+                    {
+                        float distance =
+                            (pickup.transform.position -
+                             transform.position).sqrMagnitude;
+                        if (distance < nearestDistance)
+                        {
+                            nearestDistance = distance;
+                            CurrentCollectable = pickup;
+                            CurrentIceCream = null;
+                        }
+                    }
                 }
 
-                IngredientIdentity identity =
-                    pickup.GetComponent<IngredientIdentity>();
-                if (identity == null ||
-                    !inventory.CanAdd(identity.Definition))
+                FullIceCreamPickup iceCream =
+                    collider.GetComponentInParent<FullIceCreamPickup>();
+                if (iceCream != null &&
+                    iceCream.Recipe != null &&
+                    weapon != null &&
+                    weapon.CanTakeReadyRecipe())
                 {
-                    continue;
-                }
-
-                float distance =
-                    (pickup.transform.position -
-                     playerCamera.transform.position).sqrMagnitude;
-                if (distance < nearestDistance)
-                {
-                    nearestDistance = distance;
-                    nearestPickup = pickup;
+                    float distance =
+                        (iceCream.transform.position -
+                         transform.position).sqrMagnitude;
+                    if (distance < nearestDistance)
+                    {
+                        nearestDistance = distance;
+                        CurrentIceCream = iceCream;
+                        CurrentCollectable = null;
+                    }
                 }
             }
-
-            return nearestPickup;
         }
 
         private void RefreshWorldPrompt()
         {
-            if (CurrentCollectable == null)
+            Transform target = CurrentIceCream != null
+                ? CurrentIceCream.transform
+                : CurrentCollectable == null
+                    ? null
+                    : CurrentCollectable.transform;
+            if (target == null)
             {
                 HidePrompt();
                 return;
             }
 
             EnsurePrompt();
-            ApplyPromptStyle();
+            ApplyPromptVisuals();
             if (promptRoot != null)
             {
                 ApplyPromptLayer(promptRoot.gameObject);
             }
 
-            if (promptText != null)
-            {
-                promptText.text = BuildPromptText(CurrentCollectable);
-            }
-
-            PlacePrompt(CurrentCollectable);
+            PlacePrompt(target);
             if (promptRoot != null)
             {
                 promptRoot.gameObject.SetActive(true);
@@ -194,46 +254,82 @@ namespace ScoopZ
 
         private void EnsurePrompt()
         {
-            if (promptRoot != null && promptText != null)
+            if (promptRoot != null &&
+                keyboardPrompt != null &&
+                slashPrompt != null &&
+                joystickPrompt != null)
             {
                 return;
             }
 
             GameObject promptObject =
                 new GameObject($"Player {PlayerId} Pickup Prompt");
-            promptText = promptObject.AddComponent<TextMeshPro>();
-            promptRoot = promptText.transform;
+            promptRoot = promptObject.transform;
             promptRoot.SetParent(transform, false);
+            keyboardPrompt = CreatePromptIcon("Keyboard Pickup");
+            slashPrompt = CreatePromptIcon("Pickup Slash");
+            joystickPrompt = CreatePromptIcon("Joystick Pickup");
             ApplyPromptLayer(promptObject);
-            promptText.alignment = TextAlignmentOptions.Center;
-            promptText.textWrappingMode = TextWrappingModes.Normal;
-            promptText.overflowMode = TextOverflowModes.Overflow;
-            promptText.rectTransform.sizeDelta = new Vector2(6f, 2.2f);
-            promptText.outlineWidth = 0.2f;
-            promptText.outlineColor = Color.black;
-            ApplyPromptStyle();
+            ApplyPromptVisuals();
         }
 
-        private void ApplyPromptStyle()
+        private SpriteRenderer CreatePromptIcon(string iconName)
         {
-            if (promptText == null)
+            GameObject iconObject = new GameObject(iconName);
+            iconObject.transform.SetParent(promptRoot, false);
+            SpriteRenderer renderer =
+                iconObject.AddComponent<SpriteRenderer>();
+            renderer.sortingOrder = 20;
+            return renderer;
+        }
+
+        private void ApplyPromptVisuals()
+        {
+            ApplyPromptSprite(
+                keyboardPrompt,
+                keyboardPromptSprite,
+                promptIconSize,
+                new Vector3(-promptIconSpacing, 0f, 0f));
+            ApplyPromptSprite(
+                slashPrompt,
+                slashPromptSprite,
+                promptSlashSize,
+                Vector3.zero);
+            ApplyPromptSprite(
+                joystickPrompt,
+                joystickPromptSprite,
+                promptIconSize,
+                new Vector3(promptIconSpacing, 0f, 0f));
+        }
+
+        private void ApplyPromptSprite(
+            SpriteRenderer renderer,
+            Sprite sprite,
+            float iconSize,
+            Vector3 localPosition)
+        {
+            if (renderer == null)
             {
                 return;
             }
 
-            promptText.fontSize = pickupPromptFontSize;
-            promptText.color = pickupPromptColor;
-            if (pickupPromptFont != null)
+            renderer.sprite = sprite;
+            renderer.enabled = sprite != null;
+            renderer.transform.localPosition = localPosition;
+            if (sprite == null)
             {
-                promptText.font = pickupPromptFont;
+                return;
             }
-            else if (TMP_Settings.defaultFontAsset != null)
-            {
-                promptText.font = TMP_Settings.defaultFontAsset;
-            }
+
+            Vector2 size = sprite.bounds.size;
+            float largest = Mathf.Max(size.x, size.y);
+            float scale = largest <= 0.0001f
+                ? iconSize
+                : iconSize / largest;
+            renderer.transform.localScale = Vector3.one * scale;
         }
 
-        private void PlacePrompt(IngredientPickup pickup)
+        private void PlacePrompt(Transform pickup)
         {
             if (promptRoot == null || pickup == null)
             {
@@ -246,9 +342,9 @@ namespace ScoopZ
             promptRoot.localScale = Vector3.one;
         }
 
-        private Vector3 GetPromptWorldPosition(IngredientPickup pickup)
+        private Vector3 GetPromptWorldPosition(Transform pickup)
         {
-            Bounds bounds = new Bounds(pickup.transform.position, Vector3.one);
+            Bounds bounds = new Bounds(pickup.position, Vector3.one);
             Renderer[] renderers =
                 pickup.GetComponentsInChildren<Renderer>();
             bool hasBounds = false;
@@ -274,7 +370,7 @@ namespace ScoopZ
             Vector3 position = hasBounds
                 ? bounds.center
                 : pickup.transform.position;
-            position.y = (hasBounds ? bounds.max.y : pickup.transform.position.y) +
+            position.y = (hasBounds ? bounds.max.y : pickup.position.y) +
                 pickupPromptHeight;
             return position;
         }
@@ -310,27 +406,5 @@ namespace ScoopZ
 
         private int PlayerId =>
             playerController == null ? 1 : playerController.PlayerId;
-
-        private string BuildPromptText(IngredientPickup pickup)
-        {
-            return $"{GetIngredientName(pickup)}\nPress {PickupKeyName} to collect";
-        }
-
-        private static string GetIngredientName(IngredientPickup pickup)
-        {
-            if (pickup == null)
-            {
-                return "Ingredient";
-            }
-
-            IngredientDefinition definition = pickup.Definition;
-            if (definition != null &&
-                !string.IsNullOrWhiteSpace(definition.DisplayName))
-            {
-                return definition.DisplayName;
-            }
-
-            return pickup.name;
-        }
     }
 }

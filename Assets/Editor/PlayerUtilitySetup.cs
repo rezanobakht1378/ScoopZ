@@ -117,7 +117,6 @@ namespace ScoopZ.Editor
             hudController.Configure(
                 player.GetComponent<PlayerInventory>(),
                 player.GetComponent<PlayerController>(),
-                player.GetComponent<PlayerPickupController>(),
                 playerCamera,
                 playerId,
                 playerViewport);

@@ -472,8 +472,7 @@ namespace ScoopZ
                     return joystick;
                 }
 
-                found++;
-            }
+                found++; }
 
             return null;
         }
@@ -482,7 +481,7 @@ namespace ScoopZ
         {
             return
                 WasPressed(joystick.trigger) ||
-                WasPressed(FindButton(joystick, "button1")) ||
+               // WasPressed(FindButton(joystick, "button1")) ||
                 WasPressed(FindButton(joystick, "button3")) ||
                 WasPressed(FindButton(joystick, "x")) ||
                 WasPressed(FindButton(joystick, "buttonWest"));

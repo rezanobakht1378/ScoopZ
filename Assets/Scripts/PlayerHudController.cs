@@ -4,12 +4,12 @@ using UnityEngine.UI;
 
 namespace ScoopZ
 {
+    [DefaultExecutionOrder(20)]
     [DisallowMultipleComponent]
     public sealed class PlayerHudController : MonoBehaviour
     {
         [SerializeField] private PlayerInventory inventory;
         [SerializeField] private PlayerController playerController;
-        [SerializeField] private PlayerPickupController pickupController;
         [SerializeField] private WeaponController weaponController;
         [SerializeField] private Camera playerCamera;
         [SerializeField] private int playerId = 1;
@@ -20,7 +20,9 @@ namespace ScoopZ
         [SerializeField] private RawImage dirtyOverlay;
         [SerializeField] private RawImage aimReticle;
         [SerializeField] private Texture2D aimTexture;
-        [SerializeField] private Text pickupPrompt;
+        [SerializeField] private Texture2D aimReadySheet;
+        [SerializeField] private int aimReadyColumns = 5;
+        [SerializeField] private int aimReadyRows = 5;
         [SerializeField] private RawImage baseItemSwatch;
         [SerializeField] private RawImage toppingItemSwatch;
         [SerializeField] private SpriteRenderer worldSwatchIcon;
@@ -43,6 +45,7 @@ namespace ScoopZ
         [SerializeField] private float readyBackgroundSpinSpeed = 90f;
 
         private bool aimingAtCustomer;
+        private bool readyReticleActive;
         private HudIconMotion baseMotion;
         private HudIconMotion toppingMotion;
         private HudIconMotion iceCreamMotion;
@@ -65,14 +68,12 @@ namespace ScoopZ
         public void Configure(
             PlayerInventory playerInventory,
             PlayerController controller,
-            PlayerPickupController pickup,
             Camera camera,
             int id,
             Rect viewport)
         {
             inventory = playerInventory;
             playerController = controller;
-            pickupController = pickup;
             playerCamera = camera;
             playerId = id;
         }
@@ -82,7 +83,6 @@ namespace ScoopZ
             RawImage[] dashes,
             RawImage overlay,
             RawImage reticle,
-            Text prompt,
             RawImage baseSwatch,
             RawImage toppingSwatch)
         {
@@ -90,7 +90,6 @@ namespace ScoopZ
             dashImages = dashes;
             dirtyOverlay = overlay;
             aimReticle = reticle;
-            pickupPrompt = prompt;
             baseItemSwatch = baseSwatch;
             toppingItemSwatch = toppingSwatch;
         }
@@ -107,12 +106,6 @@ namespace ScoopZ
                 playerController = GetComponent<PlayerController>();
             }
 
-            if (pickupController == null)
-            {
-                pickupController =
-                    GetComponent<PlayerPickupController>();
-            }
-
             if (weaponController == null)
             {
                 weaponController = GetComponent<WeaponController>();
@@ -123,7 +116,23 @@ namespace ScoopZ
                 playerCamera = GetComponentInChildren<Camera>();
             }
 
+            HideWorldHeldIcons();
             BindGunHud();
+            if (baseItemSwatch == null ||
+                toppingItemSwatch == null ||
+                dirtyOverlay == null)
+            {
+                Debug.LogWarning(
+                    "Player " + playerId +
+                    " HUD refs missing: baseItemSwatch=" +
+                    (baseItemSwatch != null) +
+                    ", toppingItemSwatch=" +
+                    (toppingItemSwatch != null) +
+                    ", dirtyOverlay=" +
+                    (dirtyOverlay != null) +
+                    ". Pickup can succeed while the HUD stays on its preset.",
+                    this);
+            }
         }
 
         private void Update()
@@ -190,9 +199,21 @@ namespace ScoopZ
 
             if (dirtyOverlay != null)
             {
-                dirtyOverlay.enabled =
+                bool showDirty =
                     playerController != null &&
                     playerController.ShowsDirtyOverlay;
+                dirtyOverlay.enabled = showDirty;
+                if (showDirty &&
+                    GameController.Instance != null)
+                {
+                    Texture2D splash =
+                        GameController.Instance.GetSplashTexture(
+                            playerController.DirtySwatch);
+                    if (splash != null)
+                    {
+                        dirtyOverlay.texture = splash;
+                    }
+                }
             }
         }
 
@@ -274,21 +295,15 @@ namespace ScoopZ
                 weaponController != null &&
                 weaponController.IsMixing;
             bool revealReady = ShouldRevealReadyIceCream();
-            IngredientDefinition baseIngredient =
-                inventory == null || mixing
-                    ? null
-                    : inventory.BaseIngredient;
-            IngredientDefinition topping =
-                inventory == null || mixing
-                    ? null
-                    : inventory.Topping;
+            GetGunIngredients(out IngredientDefinition baseIngredient,
+                out IngredientDefinition topping);
 
             ApplyIngredientIcon(baseItemSwatch, baseMotion, baseIngredient);
             ApplyIngredientIcon(toppingItemSwatch, toppingMotion, topping);
+            LogGunHudIfChanged(baseIngredient, topping);
             ApplyIceCreamIcon(revealReady);
             ApplyIceCreamBackground(mixing, revealReady);
             ApplyChargeIcon();
-            RefreshPickupPrompt();
         }
 
         private bool ShouldRevealReadyIceCream()
@@ -321,22 +336,17 @@ namespace ScoopZ
             FaceWorldHeldIcons();
         }
 
+        private void HideWorldHeldIcons()
+        {
+            ApplyWorldHeldIcon(worldSwatchIcon, null);
+            ApplyWorldHeldIcon(worldToppingIcon, null);
+        }
+
         private void RefreshWorldHeldIcons()
         {
-            IngredientDefinition baseIngredient = null;
-            IngredientDefinition topping = null;
-            if (weaponController != null &&
-                weaponController.DisplayRecipe != null)
-            {
-                baseIngredient =
-                    weaponController.DisplayRecipe.BaseIngredient;
-                topping = weaponController.DisplayRecipe.Topping;
-            }
-            else if (inventory != null)
-            {
-                baseIngredient = inventory.BaseIngredient;
-                topping = inventory.Topping;
-            }
+            GetGunIngredients(
+                out IngredientDefinition baseIngredient,
+                out IngredientDefinition topping);
 
             ApplyWorldHeldIcon(worldSwatchIcon, baseIngredient);
             ApplyWorldHeldIcon(worldToppingIcon, topping);
@@ -419,6 +429,65 @@ namespace ScoopZ
 
             iconRenderer.transform.rotation =
                 facingCamera.transform.rotation;
+        }
+
+        private void GetGunIngredients(
+            out IngredientDefinition baseIngredient,
+            out IngredientDefinition topping)
+        {
+            baseIngredient = null;
+            topping = null;
+            if (inventory != null)
+            {
+                baseIngredient = inventory.BaseIngredient;
+                topping = inventory.Topping;
+            }
+
+            if (weaponController != null &&
+                weaponController.IsMixing &&
+                weaponController.PendingRecipe != null)
+            {
+                baseIngredient =
+                    weaponController.PendingRecipe.BaseIngredient;
+                topping = weaponController.PendingRecipe.Topping;
+            }
+        }
+
+        private IngredientDefinition lastLoggedBase;
+        private IngredientDefinition lastLoggedTopping;
+        private bool loggedGunHud;
+
+        private void LogGunHudIfChanged(
+            IngredientDefinition baseIngredient,
+            IngredientDefinition topping)
+        {
+            if (loggedGunHud &&
+                lastLoggedBase == baseIngredient &&
+                lastLoggedTopping == topping)
+            {
+                return;
+            }
+
+            loggedGunHud = true;
+            lastLoggedBase = baseIngredient;
+            lastLoggedTopping = topping;
+            Debug.Log(
+                "Player " + playerId +
+                " HUD gun swatches: base=" +
+                DescribeIngredient(baseIngredient) +
+                ", topping=" +
+                DescribeIngredient(topping) +
+                ", baseSwatchBound=" + (baseItemSwatch != null) +
+                ", toppingSwatchBound=" + (toppingItemSwatch != null),
+                this);
+        }
+
+        private static string DescribeIngredient(
+            IngredientDefinition ingredient)
+        {
+            return ingredient == null
+                ? "empty"
+                : ingredient.DisplayName + " (" + ingredient.IngredientId + ")";
         }
 
         private void ApplyIngredientIcon(
@@ -606,17 +675,6 @@ namespace ScoopZ
             return Color.Lerp(ChargeRed, ChargeYellow, redT);
         }
 
-        private void RefreshPickupPrompt()
-        {
-            if (pickupPrompt == null)
-            {
-                return;
-            }
-
-            pickupPrompt.enabled = false;
-            pickupPrompt.text = string.Empty;
-        }
-
         private void RefreshReticle()
         {
             if (aimReticle == null)
@@ -624,15 +682,48 @@ namespace ScoopZ
                 return;
             }
 
-            if (aimTexture != null)
+            bool ready =
+                weaponController != null &&
+                weaponController.IsReady;
+            SpriteSheetAnimator animator =
+                aimReticle.GetComponent<SpriteSheetAnimator>();
+            if (ready && aimReadySheet != null)
             {
-                aimReticle.texture = aimTexture;
+                if (animator == null)
+                {
+                    animator =
+                        aimReticle.gameObject.AddComponent<SpriteSheetAnimator>();
+                }
+
+                if (!readyReticleActive)
+                {
+                    animator.enabled = true;
+                    animator.Configure(
+                        aimReadySheet,
+                        aimReadyColumns,
+                        aimReadyRows);
+                    animator.SetLoop(true);
+                    readyReticleActive = true;
+                }
+            }
+            else
+            {
+                readyReticleActive = false;
+                if (animator != null)
+                {
+                    animator.enabled = false;
+                }
+
+                if (aimTexture != null)
+                {
+                    aimReticle.texture = aimTexture;
+                }
+
+                aimReticle.uvRect = new Rect(0f, 0f, 1f, 1f);
             }
 
             aimReticle.enabled = true;
-            aimReticle.color = aimingAtCustomer
-                ? new Color(0.2f, 1f, 0.35f, 1f)
-                : Color.white;
+            aimReticle.color = Color.white;
         }
 
         private static HudIconMotion GetMotion(Component target)
