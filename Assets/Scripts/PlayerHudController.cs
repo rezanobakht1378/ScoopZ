@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -14,7 +15,7 @@ namespace ScoopZ
         [SerializeField] private Camera playerCamera;
         [SerializeField] private int playerId = 1;
         [SerializeField] private float aimDistance = 12f;
-        [SerializeField] private Text scoreText;
+        [SerializeField] private TMP_Text scoreText;
         [SerializeField] private GameObject kingIndicator;
         [SerializeField] private RawImage[] dashImages;
         [SerializeField] private RawImage dirtyOverlay;
@@ -43,9 +44,20 @@ namespace ScoopZ
         [SerializeField] private float highChargeThreshold = 0.7f;
         [SerializeField] private float sliderLerpSpeed = 8f;
         [SerializeField] private float readyBackgroundSpinSpeed = 90f;
+        [SerializeField] private float pickupFlyDuration = 0.45f;
+        [SerializeField] private float pickupFlyStartSize = 160f;
+        [SerializeField] private int splashColumns = 4;
+        [SerializeField] private int splashRows = 4;
+        [SerializeField] private float splashFramesPerSecond = 18f;
 
         private bool aimingAtCustomer;
         private bool readyReticleActive;
+        private bool dirtyOverlayVisible;
+        private IngredientDefinition lastDirtySwatch;
+        private SpriteSheetAnimator splashAnimator;
+        private PlayerPickupController pickupController;
+        private readonly List<PickupFly> pickupFlies =
+            new List<PickupFly>();
         private HudIconMotion baseMotion;
         private HudIconMotion toppingMotion;
         private HudIconMotion iceCreamMotion;
@@ -78,8 +90,19 @@ namespace ScoopZ
             playerId = id;
         }
 
+        public void ResetForNewMatch()
+        {
+            displayedCharge01 = 1f;
+            readyReticleActive = false;
+            dirtyOverlayVisible = false;
+            lastDirtySwatch = null;
+            RefreshReticle();
+            RefreshGunHud();
+            RefreshSplashOverlay();
+        }
+
         public void BindHud(
-            Text score,
+            TMP_Text score,
             RawImage[] dashes,
             RawImage overlay,
             RawImage reticle,
@@ -116,8 +139,15 @@ namespace ScoopZ
                 playerCamera = GetComponentInChildren<Camera>();
             }
 
+            if (pickupController == null)
+            {
+                pickupController =
+                    GetComponent<PlayerPickupController>();
+            }
+
             HideWorldHeldIcons();
             BindGunHud();
+            RefreshReticle();
             if (baseItemSwatch == null ||
                 toppingItemSwatch == null ||
                 dirtyOverlay == null)
@@ -133,6 +163,36 @@ namespace ScoopZ
                     ". Pickup can succeed while the HUD stays on its preset.",
                     this);
             }
+        }
+
+        private void OnEnable()
+        {
+            if (pickupController == null)
+            {
+                pickupController =
+                    GetComponent<PlayerPickupController>();
+            }
+
+            if (pickupController == null)
+            {
+                return;
+            }
+
+            pickupController.IngredientCollected -= HandleIngredientCollected;
+            pickupController.IngredientCollected += HandleIngredientCollected;
+            pickupController.IceCreamCollected -= HandleIceCreamCollected;
+            pickupController.IceCreamCollected += HandleIceCreamCollected;
+        }
+
+        private void OnDisable()
+        {
+            if (pickupController == null)
+            {
+                return;
+            }
+
+            pickupController.IngredientCollected -= HandleIngredientCollected;
+            pickupController.IceCreamCollected -= HandleIceCreamCollected;
         }
 
         private void Update()
@@ -197,24 +257,83 @@ namespace ScoopZ
             RefreshWorldHeldIcons();
             RefreshReticle();
 
-            if (dirtyOverlay != null)
+            RefreshSplashOverlay();
+        }
+
+        private void RefreshSplashOverlay()
+        {
+            if (dirtyOverlay == null)
             {
-                bool showDirty =
-                    playerController != null &&
-                    playerController.ShowsDirtyOverlay;
-                dirtyOverlay.enabled = showDirty;
-                if (showDirty &&
-                    GameController.Instance != null)
-                {
-                    Texture2D splash =
-                        GameController.Instance.GetSplashTexture(
-                            playerController.DirtySwatch);
-                    if (splash != null)
-                    {
-                        dirtyOverlay.texture = splash;
-                    }
-                }
+                return;
             }
+
+            bool showDirty =
+                playerController != null &&
+                playerController.ShowsDirtyOverlay;
+            IngredientDefinition swatch =
+                playerController == null
+                    ? null
+                    : playerController.DirtySwatch;
+            if (!showDirty)
+            {
+                dirtyOverlay.enabled = false;
+                if (splashAnimator != null)
+                {
+                    splashAnimator.enabled = false;
+                }
+
+                dirtyOverlayVisible = false;
+                lastDirtySwatch = null;
+                return;
+            }
+
+            dirtyOverlay.enabled = true;
+            if (!dirtyOverlayVisible || lastDirtySwatch != swatch)
+            {
+                PlaySplashAnimation(swatch);
+            }
+
+            dirtyOverlayVisible = true;
+            lastDirtySwatch = swatch;
+        }
+
+        private void PlaySplashAnimation(IngredientDefinition swatch)
+        {
+            if (dirtyOverlay == null ||
+                GameController.Instance == null)
+            {
+                return;
+            }
+
+            Texture2D splash =
+                GameController.Instance.GetSplashTexture(swatch);
+            if (splash == null)
+            {
+                return;
+            }
+
+            if (splashAnimator == null)
+            {
+                splashAnimator =
+                    dirtyOverlay.GetComponent<SpriteSheetAnimator>();
+            }
+
+            if (splashAnimator == null)
+            {
+                splashAnimator =
+                    dirtyOverlay.gameObject.AddComponent<SpriteSheetAnimator>();
+            }
+
+            dirtyOverlay.texture = splash;
+            dirtyOverlay.uvRect = new Rect(0f, 0f, 1f, 1f);
+            splashAnimator.enabled = true;
+            splashAnimator.SetLoop(false);
+            splashAnimator.SetKeyBlackBackground(false);
+            splashAnimator.SetFramesPerSecond(splashFramesPerSecond);
+            splashAnimator.Configure(
+                splash,
+                splashColumns,
+                splashRows);
         }
 
         private void RefreshDash()
@@ -298,10 +417,16 @@ namespace ScoopZ
             GetGunIngredients(out IngredientDefinition baseIngredient,
                 out IngredientDefinition topping);
 
-            ApplyIngredientIcon(baseItemSwatch, baseMotion, baseIngredient);
-            ApplyIngredientIcon(toppingItemSwatch, toppingMotion, topping);
+            ApplyIngredientIcon(
+                baseItemSwatch,
+                baseMotion,
+                IsFlyingTo(baseItemSwatch) ? null : baseIngredient);
+            ApplyIngredientIcon(
+                toppingItemSwatch,
+                toppingMotion,
+                IsFlyingTo(toppingItemSwatch) ? null : topping);
             LogGunHudIfChanged(baseIngredient, topping);
-            ApplyIceCreamIcon(revealReady);
+            ApplyIceCreamIcon(revealReady && !IsFlyingTo(fullIceCreamIcon));
             ApplyIceCreamBackground(mixing, revealReady);
             ApplyChargeIcon();
         }
@@ -334,6 +459,237 @@ namespace ScoopZ
         private void LateUpdate()
         {
             FaceWorldHeldIcons();
+            UpdatePickupFlies();
+            RefreshReticle();
+        }
+
+        private void HandleIngredientCollected(
+            IngredientDefinition ingredient)
+        {
+            if (ingredient == null)
+            {
+                return;
+            }
+
+            RectTransform destination =
+                ingredient.Category == IngredientCategory.Base
+                    ? baseItemSwatch == null
+                        ? null
+                        : baseItemSwatch.rectTransform
+                    : toppingItemSwatch == null
+                        ? null
+                        : toppingItemSwatch.rectTransform;
+            BeginPickupFly(
+                destination,
+                ingredient.Icon,
+                null);
+        }
+
+        private void HandleIceCreamCollected(IceCreamRecipe recipe)
+        {
+            if (recipe == null || fullIceCreamIcon == null)
+            {
+                return;
+            }
+
+            BeginPickupFly(
+                fullIceCreamIcon.rectTransform,
+                null,
+                recipe.Icon);
+        }
+
+        private void BeginPickupFly(
+            RectTransform destination,
+            Texture2D texture,
+            Sprite sprite)
+        {
+            if (destination == null ||
+                (texture == null && sprite == null))
+            {
+                return;
+            }
+
+            RectTransform hudRoot = GetPickupFlyRoot();
+            if (hudRoot == null)
+            {
+                return;
+            }
+
+            PickupFly fly = CreatePickupFly(hudRoot);
+            fly.destination = destination;
+            fly.texture = texture;
+            fly.sprite = sprite;
+            fly.elapsed = 0f;
+            fly.active = true;
+            fly.startSize = Vector2.one * Mathf.Max(24f, pickupFlyStartSize);
+            fly.endSize = destination.rect.size;
+            fly.startPosition = GetHudLocalPoint(
+                hudRoot,
+                aimReticle == null
+                    ? hudRoot
+                    : aimReticle.rectTransform);
+            fly.endPosition = GetHudLocalPoint(hudRoot, destination);
+
+            if (fly.rawImage != null)
+            {
+                fly.rawImage.enabled = texture != null || sprite != null;
+                if (texture != null)
+                {
+                    fly.rawImage.texture = texture;
+                    fly.rawImage.uvRect = new Rect(0f, 0f, 1f, 1f);
+                }
+                else if (sprite != null && sprite.texture != null)
+                {
+                    Texture2D spriteTexture = sprite.texture;
+                    Rect spriteRect = sprite.textureRect;
+                    fly.rawImage.texture = spriteTexture;
+                    fly.rawImage.uvRect = new Rect(
+                        spriteRect.x / spriteTexture.width,
+                        spriteRect.y / spriteTexture.height,
+                        spriteRect.width / spriteTexture.width,
+                        spriteRect.height / spriteTexture.height);
+                }
+            }
+
+            fly.rect.anchoredPosition = fly.startPosition;
+            fly.rect.sizeDelta = fly.startSize;
+            fly.rect.localScale = Vector3.one;
+            fly.rect.gameObject.SetActive(true);
+            pickupFlies.Add(fly);
+        }
+
+        private void UpdatePickupFlies()
+        {
+            float duration = Mathf.Max(0.05f, pickupFlyDuration);
+            for (int i = pickupFlies.Count - 1; i >= 0; i--)
+            {
+                PickupFly fly = pickupFlies[i];
+                if (fly == null || fly.rect == null || !fly.active)
+                {
+                    pickupFlies.RemoveAt(i);
+                    continue;
+                }
+
+                fly.elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(fly.elapsed / duration);
+                float eased = t * t * (3f - 2f * t);
+                fly.rect.anchoredPosition = Vector2.Lerp(
+                    fly.startPosition,
+                    fly.endPosition,
+                    eased);
+                fly.rect.sizeDelta = Vector2.Lerp(
+                    fly.startSize,
+                    fly.endSize,
+                    eased);
+                if (t < 1f)
+                {
+                    continue;
+                }
+
+                fly.active = false;
+                fly.rect.gameObject.SetActive(false);
+                pickupFlies.RemoveAt(i);
+                HudIconMotion motion = GetMotion(fly.destination);
+                if (motion != null)
+                {
+                    motion.PlayPop();
+                }
+            }
+        }
+
+        private bool IsFlyingTo(Component destination)
+        {
+            if (destination == null)
+            {
+                return false;
+            }
+
+            RectTransform rect = destination.transform as RectTransform;
+            for (int i = 0; i < pickupFlies.Count; i++)
+            {
+                PickupFly fly = pickupFlies[i];
+                if (fly != null &&
+                    fly.active &&
+                    fly.destination == rect)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private RectTransform GetPickupFlyRoot()
+        {
+            if (aimReticle != null)
+            {
+                return aimReticle.rectTransform.parent as RectTransform;
+            }
+
+            if (baseItemSwatch != null)
+            {
+                Canvas canvas =
+                    baseItemSwatch.GetComponentInParent<Canvas>();
+                return canvas == null
+                    ? null
+                    : canvas.transform as RectTransform;
+            }
+
+            return null;
+        }
+
+        private PickupFly CreatePickupFly(RectTransform hudRoot)
+        {
+            GameObject flyObject = new GameObject("Pickup Fly Icon");
+            RectTransform rect = flyObject.AddComponent<RectTransform>();
+            rect.SetParent(hudRoot, false);
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            RawImage rawImage = flyObject.AddComponent<RawImage>();
+            rawImage.raycastTarget = false;
+            flyObject.SetActive(false);
+            return new PickupFly
+            {
+                rect = rect,
+                rawImage = rawImage
+            };
+        }
+
+        private static Vector2 GetHudLocalPoint(
+            RectTransform hudRoot,
+            RectTransform target)
+        {
+            if (hudRoot == null || target == null)
+            {
+                return Vector2.zero;
+            }
+
+            Vector3 world = target.TransformPoint(target.rect.center);
+            Vector2 screen = RectTransformUtility.WorldToScreenPoint(
+                null,
+                world);
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                hudRoot,
+                screen,
+                null,
+                out Vector2 localPoint);
+            return localPoint;
+        }
+
+        private sealed class PickupFly
+        {
+            public RectTransform rect;
+            public RawImage rawImage;
+            public RectTransform destination;
+            public Texture2D texture;
+            public Sprite sprite;
+            public Vector2 startPosition;
+            public Vector2 endPosition;
+            public Vector2 startSize;
+            public Vector2 endSize;
+            public float elapsed;
+            public bool active;
         }
 
         private void HideWorldHeldIcons()
@@ -685,45 +1041,62 @@ namespace ScoopZ
             bool ready =
                 weaponController != null &&
                 weaponController.IsReady;
-            SpriteSheetAnimator animator =
-                aimReticle.GetComponent<SpriteSheetAnimator>();
             if (ready && aimReadySheet != null)
             {
-                if (animator == null)
-                {
-                    animator =
-                        aimReticle.gameObject.AddComponent<SpriteSheetAnimator>();
-                }
-
-                if (!readyReticleActive)
-                {
-                    animator.enabled = true;
-                    animator.Configure(
-                        aimReadySheet,
-                        aimReadyColumns,
-                        aimReadyRows);
-                    animator.SetLoop(true);
-                    readyReticleActive = true;
-                }
+                ShowReadyReticle();
             }
             else
             {
-                readyReticleActive = false;
-                if (animator != null)
-                {
-                    animator.enabled = false;
-                }
-
-                if (aimTexture != null)
-                {
-                    aimReticle.texture = aimTexture;
-                }
-
-                aimReticle.uvRect = new Rect(0f, 0f, 1f, 1f);
+                ShowIdleAimReticle();
             }
 
             aimReticle.enabled = true;
             aimReticle.color = Color.white;
+        }
+
+        private void ShowReadyReticle()
+        {
+            SpriteSheetAnimator animator =
+                aimReticle.GetComponent<SpriteSheetAnimator>();
+            if (animator == null)
+            {
+                animator =
+                    aimReticle.gameObject.AddComponent<SpriteSheetAnimator>();
+                animator.enabled = false;
+            }
+
+            if (!readyReticleActive)
+            {
+                animator.Configure(
+                    aimReadySheet,
+                    aimReadyColumns,
+                    aimReadyRows);
+                animator.SetLoop(true);
+                animator.enabled = true;
+                readyReticleActive = true;
+            }
+        }
+
+        private void ShowIdleAimReticle()
+        {
+            readyReticleActive = false;
+            SpriteSheetAnimator[] animators =
+                aimReticle.GetComponents<SpriteSheetAnimator>();
+            for (int i = 0; i < animators.Length; i++)
+            {
+                if (animators[i] != null)
+                {
+                    animators[i].StopAndDetach();
+                }
+            }
+
+            if (aimTexture != null)
+            {
+                aimReticle.texture = aimTexture;
+            }
+
+            aimReticle.uvRect = new Rect(0f, 0f, 1f, 1f);
+            aimReticle.material = null;
         }
 
         private static HudIconMotion GetMotion(Component target)

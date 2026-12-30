@@ -293,6 +293,7 @@ namespace ScoopZ
             }
 
             resolved = true;
+            MatchStats.RecordSplash(targetPlayer.PlayerId);
             PlayerController shooterPlayer =
                 GameController.Instance == null
                     ? null
@@ -319,6 +320,7 @@ namespace ScoopZ
             }
 
             resolved = true;
+            MatchStats.RecordSplash(targetPlayer.PlayerId);
             float stunDuration =
                 GameController.Instance == null
                     ? 5f
@@ -329,49 +331,7 @@ namespace ScoopZ
                 AudioController.Instance.PlayHitByIceCream();
             }
 
-            DropReturnedIceCream(targetPlayer);
             Destroy(gameObject);
-        }
-
-        private void DropReturnedIceCream(PlayerController targetPlayer)
-        {
-            if (recipe == null || targetPlayer == null)
-            {
-                return;
-            }
-
-            GameObject prefab =
-                GameController.Instance == null
-                    ? null
-                    : GameController.Instance.GetRecipeDisplayPrefab(recipe);
-            Vector3 position = targetPlayer.transform.position +
-                targetPlayer.transform.forward * 1.4f;
-            if (GameController.Instance != null &&
-                GameController.Instance.Ground != null)
-            {
-                position = GameController.Instance.Ground.SnapToGround(
-                    position,
-                    0.6f);
-            }
-
-            if (prefab == null)
-            {
-                return;
-            }
-
-            GameObject dropped = Instantiate(
-                prefab,
-                position,
-                Quaternion.identity);
-            dropped.name = recipe.DisplayName;
-            FullIceCreamPickup pickup =
-                dropped.GetComponent<FullIceCreamPickup>();
-            if (pickup == null)
-            {
-                pickup = dropped.AddComponent<FullIceCreamPickup>();
-            }
-
-            pickup.Configure(recipe);
         }
 
         private static void DropIngredientNearCustomer(

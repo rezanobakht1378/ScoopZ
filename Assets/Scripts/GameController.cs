@@ -52,6 +52,14 @@ namespace ScoopZ
         [SerializeField] private float matchDuration = 120f;
         [SerializeField] private float overtimeDuration = 60f;
         [SerializeField] private float warmupStartSeconds = 30f;
+        [SerializeField] private float warmupCustomerSpeedBonus = 0.35f;
+        [SerializeField] private float warmupPlayerSpeedBonus = 0.25f;
+        [SerializeField] private float ingredientSpoilSeconds = 20f;
+        [SerializeField] private float fullIceCreamSpoilSeconds = 20f;
+        [SerializeField] private float warmupSpoilSpeed = 1.5f;
+        [SerializeField] private int warmupMaxCustomers = 6;
+        [SerializeField] private float warmupCustomerSpawnInterval = 6f;
+        [SerializeField] private float warmupChargeBonus = 0.4f;
 
         [Header("Arena")]
         [SerializeField] private Vector2 arenaMin = new Vector2(-18f, -18f);
@@ -70,6 +78,10 @@ namespace ScoopZ
         [SerializeField] private float customerMoveSpeedMax = 2f;
         [SerializeField] private float minimumSpawnDistanceFromPlayers = 3f;
         [SerializeField] private float customerAreaScale = 1f;
+        [SerializeField] private Texture2D customerFeedbackSheet;
+        [SerializeField] private float customerFeedbackSize = 0.9f;
+        [SerializeField] private Vector3 customerFeedbackOffset =
+            new Vector3(0f, 2.6f, 0f);
 
         [Header("Orders")]
         [SerializeField] private RecipeBook recipeBook;
@@ -86,6 +98,9 @@ namespace ScoopZ
         [SerializeField] private Texture2D bananaSplash;
         [SerializeField] private Texture2D chocolateSplash;
         [SerializeField] private Texture2D strawberrySplash;
+        [SerializeField] private Texture2DArray lowChargeFeedback;
+        [SerializeField] private Texture2DArray chargingGunFeedback;
+        [SerializeField] private Texture2D baseChargeLocation;
         [SerializeField] private float projectileSpeed = 18f;
         [SerializeField] private float lookYawSpeed = 90f;
         [SerializeField] private float lookPitchSpeed = 90f;
@@ -105,11 +120,17 @@ namespace ScoopZ
 
         private IceCreamRecipe lastRecipe;
         private bool matchActive;
+        private Vector3 playerOneStartPosition;
+        private Vector3 playerTwoStartPosition;
+        private Quaternion playerOneStartRotation;
+        private Quaternion playerTwoStartRotation;
 
         public bool IsMatchActive => matchActive;
 
         public PlayerController PlayerOne => playerOne;
         public PlayerController PlayerTwo => playerTwo;
+        public Camera PlayerOneCamera => playerOneCamera;
+        public Camera PlayerTwoCamera => playerTwoCamera;
         public Vector2 ArenaMin => arenaMin;
         public Vector2 ArenaMax => arenaMax;
         public RecipeBook RecipeBook => recipeBook;
@@ -119,6 +140,59 @@ namespace ScoopZ
         public float IceCreamHitStunDuration => iceCreamHitStunDuration;
         public float WarmupStartSeconds =>
             Mathf.Max(0f, warmupStartSeconds);
+        public bool IsWarmupActive
+        {
+            get
+            {
+                if (!matchActive || matchTimer == null)
+                {
+                    return false;
+                }
+
+                if (matchTimer.CurrentSession ==
+                    MatchTimer.SessionType.Overtime)
+                {
+                    return matchTimer.IsRunning;
+                }
+
+                if (matchTimer.CurrentSession !=
+                    MatchTimer.SessionType.MainMatch)
+                {
+                    return false;
+                }
+
+                return matchTimer.IsRunning &&
+                       matchTimer.RemainingSeconds <= WarmupStartSeconds;
+            }
+        }
+        public float IngredientSpoilSeconds =>
+            Mathf.Max(0.1f, ingredientSpoilSeconds);
+        public float FullIceCreamSpoilSeconds =>
+            Mathf.Max(0.1f, fullIceCreamSpoilSeconds);
+        public float SpoilSpeedMultiplier =>
+            IsWarmupActive
+                ? Mathf.Max(1f, warmupSpoilSpeed)
+                : 1f;
+        public float WarmupCustomerSpeedMultiplier =>
+            IsWarmupActive
+                ? 1f + Mathf.Max(0f, warmupCustomerSpeedBonus)
+                : 1f;
+        public float WarmupPlayerSpeedMultiplier =>
+            IsWarmupActive
+                ? 1f + Mathf.Max(0f, warmupPlayerSpeedBonus)
+                : 1f;
+        public int CurrentMaxCustomers =>
+            IsWarmupActive
+                ? Mathf.Max(1, warmupMaxCustomers)
+                : Mathf.Max(1, maxCustomers);
+        public float CurrentCustomerSpawnInterval =>
+            IsWarmupActive
+                ? Mathf.Max(0.1f, warmupCustomerSpawnInterval)
+                : Mathf.Max(0.1f, customerSpawnInterval);
+        public float WarmupChargeMultiplier =>
+            IsWarmupActive
+                ? 1f + Mathf.Max(0f, warmupChargeBonus)
+                : 1f;
         public bool IsPanAttackPlaying
         {
             get
@@ -188,21 +262,60 @@ namespace ScoopZ
             }
 
             ScoreManager.Reset();
+            MatchStats.Reset();
             ApplyMatchSettings();
             ApplyCustomerSettings();
             ApplyOrderSettings();
             ApplyIngredientSettings();
             ApplyHitSettings();
             SnapPlayersToGround();
+            CachePlayerStartPoses();
             ApplyPlayerSettings(playerOne);
             ApplyPlayerSettings(playerTwo);
             ApplyLookSettings(playerOneCamera);
             ApplyLookSettings(playerTwoCamera);
             ApplyPromptCameraMasks();
+            ApplyChargeVfxCameraMasks();
             ApplyPlayerVisuals();
+            EnsureChargeBaseVfx();
             ApplyIdentityIcons();
             EnableCameraPostProcessing(playerOneCamera);
             EnableCameraPostProcessing(playerTwoCamera);
+        }
+
+        public void EndMatch()
+        {
+            matchActive = false;
+            if (matchTimer != null)
+            {
+                matchTimer.ResetTimer();
+            }
+        }
+
+        public void PrepareRematch()
+        {
+            matchActive = false;
+            ScoreManager.Reset();
+            MatchStats.Reset();
+            if (customerSpawner != null)
+            {
+                customerSpawner.ResetSpawner();
+            }
+
+            if (ingredientSpawner != null)
+            {
+                ingredientSpawner.ResetSpawner();
+            }
+
+            ClearPlayerInventory(playerOne);
+            ClearPlayerInventory(playerTwo);
+            ResetPlayersForNewMatch();
+            RestorePlayerStartPose(playerOne, playerOneStartPosition, playerOneStartRotation);
+            RestorePlayerStartPose(playerTwo, playerTwoStartPosition, playerTwoStartRotation);
+            if (matchTimer != null)
+            {
+                matchTimer.ResetTimer();
+            }
         }
 
         public void StartMatch()
@@ -213,6 +326,9 @@ namespace ScoopZ
             }
 
             matchActive = true;
+            ScoreManager.Reset();
+            MatchStats.Reset();
+            ResetPlayersForNewMatch();
             if (matchTimer != null)
             {
                 matchTimer.StartMainMatch();
@@ -227,6 +343,16 @@ namespace ScoopZ
             {
                 customerSpawner.BeginMatch();
             }
+        }
+
+        public void StartOvertime()
+        {
+            if (!matchActive || matchTimer == null)
+            {
+                return;
+            }
+
+            matchTimer.StartOvertime();
         }
 
         public Texture2D GetSplashTexture(IngredientDefinition swatch)
@@ -388,7 +514,6 @@ namespace ScoopZ
             {
                 matchTimer.Configure(
                     matchDuration,
-                    overtimeDuration,
                     overtimeDuration);
             }
         }
@@ -410,6 +535,10 @@ namespace ScoopZ
                 arenaMax);
             customerSpawner.ConfigureGround(arenaGround);
             customerSpawner.ConfigureField(fieldMap, customerAreaScale);
+            customerSpawner.ConfigureFeedback(
+                customerFeedbackSheet,
+                customerFeedbackSize,
+                customerFeedbackOffset);
         }
 
         private void ApplyOrderSettings()
@@ -526,26 +655,46 @@ namespace ScoopZ
                 animator = visual.AddComponent<Animator>();
             }
 
-            animator.applyRootMotion = false;
-            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
-            if (playerWalkController != null)
+            StripVisualControllers(visual);
+            player.ConfigureVisual(animator, playerWalkController);
+        }
+
+        private static void StripVisualControllers(GameObject visual)
+        {
+            if (visual == null)
             {
-                animator.runtimeAnimatorController = playerWalkController;
+                return;
             }
 
-            PlayerVisualAnimator visualAnimator =
-                visual.GetComponent<PlayerVisualAnimator>();
-            if (visualAnimator == null)
-            {
-                visualAnimator =
-                    visual.AddComponent<PlayerVisualAnimator>();
-            }
+            DestroyVisualComponent<CharacterController>(visual);
 
-            visualAnimator.Configure(
-                animator,
-                player.GetComponent<PlayerInputHandler>(),
-                player,
-                playerWalkController);
+            MonoBehaviour[] behaviours =
+                visual.GetComponents<MonoBehaviour>();
+            for (int i = 0; i < behaviours.Length; i++)
+            {
+                MonoBehaviour behaviour = behaviours[i];
+                if (behaviour == null)
+                {
+                    continue;
+                }
+
+                string typeName = behaviour.GetType().Name;
+                if (typeName == "CharacterMover" ||
+                    typeName == "MovePlayerInput")
+                {
+                    Destroy(behaviour);
+                }
+            }
+        }
+
+        private static void DestroyVisualComponent<T>(GameObject visual)
+            where T : Component
+        {
+            T component = visual.GetComponent<T>();
+            if (component != null)
+            {
+                Destroy(component);
+            }
         }
 
         private void ApplyBodyCameraMasks()
@@ -570,6 +719,73 @@ namespace ScoopZ
             {
                 SetLayerRecursively(root.GetChild(i), layer);
             }
+        }
+
+        private void ApplyChargeVfxCameraMasks()
+        {
+            int playerOneLayer = LayerMask.NameToLayer("Player 1 Charge VFX");
+            int playerTwoLayer = LayerMask.NameToLayer("Player 2 Charge VFX");
+            if (playerOneCamera != null && playerTwoLayer >= 0)
+            {
+                playerOneCamera.cullingMask &= ~(1 << playerTwoLayer);
+            }
+
+            if (playerTwoCamera != null && playerOneLayer >= 0)
+            {
+                playerTwoCamera.cullingMask &= ~(1 << playerOneLayer);
+            }
+        }
+
+        private void EnsureChargeBaseVfx()
+        {
+            EnsureChargeBaseVfx(
+                playerOne,
+                playerOneBase,
+                playerOneCamera,
+                1);
+            EnsureChargeBaseVfx(
+                playerTwo,
+                playerTwoBase,
+                playerTwoCamera,
+                2);
+        }
+
+        private void EnsureChargeBaseVfx(
+            PlayerController player,
+            Transform chargeBase,
+            Camera ownerCamera,
+            int playerId)
+        {
+            if (chargeBase == null)
+            {
+                return;
+            }
+
+            string vfxName = "Player " + playerId + " Charge Base VFX";
+            GameObject vfxObject = GameObject.Find(vfxName);
+            if (vfxObject == null)
+            {
+                vfxObject = new GameObject(vfxName);
+            }
+
+            vfxObject.transform.SetParent(null, true);
+            vfxObject.transform.localScale = Vector3.one;
+
+            ChargeBaseVfx vfx = vfxObject.GetComponent<ChargeBaseVfx>();
+            if (vfx == null)
+            {
+                vfx = vfxObject.AddComponent<ChargeBaseVfx>();
+            }
+
+            WeaponController weapon = player == null
+                ? null
+                : player.GetComponent<WeaponController>();
+            vfx.Configure(
+                playerId,
+                weapon,
+                chargeBase,
+                ownerCamera,
+                baseChargeLocation);
         }
 
         private void ApplyPromptCameraMasks()
@@ -641,6 +857,114 @@ namespace ScoopZ
                     lookPitchSpeed,
                     maxLookUp,
                     maxLookDown);
+            }
+        }
+
+        private void CachePlayerStartPoses()
+        {
+            if (playerOne != null)
+            {
+                playerOneStartPosition = playerOne.transform.position;
+                playerOneStartRotation = playerOne.transform.rotation;
+            }
+
+            if (playerTwo != null)
+            {
+                playerTwoStartPosition = playerTwo.transform.position;
+                playerTwoStartRotation = playerTwo.transform.rotation;
+            }
+        }
+
+        private void ResetPlayersForNewMatch()
+        {
+            ResetPlayerForNewMatch(playerOne);
+            ResetPlayerForNewMatch(playerTwo);
+            ClearMatchLeftovers();
+        }
+
+        private static void ResetPlayerForNewMatch(PlayerController player)
+        {
+            if (player == null)
+            {
+                return;
+            }
+
+            player.ResetForNewMatch();
+            WeaponController weapon = player.GetComponent<WeaponController>();
+            if (weapon != null)
+            {
+                weapon.ResetForNewMatch();
+            }
+
+            PlayerHudController hud = player.GetComponent<PlayerHudController>();
+            if (hud != null)
+            {
+                hud.ResetForNewMatch();
+            }
+        }
+
+        private static void ClearMatchLeftovers()
+        {
+            ProjectileController[] projectiles =
+                FindObjectsByType<ProjectileController>(
+                    FindObjectsInactive.Include,
+                    FindObjectsSortMode.None);
+            for (int i = 0; i < projectiles.Length; i++)
+            {
+                if (projectiles[i] != null)
+                {
+                    Destroy(projectiles[i].gameObject);
+                }
+            }
+
+            FullIceCreamPickup[] iceCreams =
+                FindObjectsByType<FullIceCreamPickup>(
+                    FindObjectsInactive.Include,
+                    FindObjectsSortMode.None);
+            for (int i = 0; i < iceCreams.Length; i++)
+            {
+                if (iceCreams[i] != null)
+                {
+                    Destroy(iceCreams[i].gameObject);
+                }
+            }
+        }
+
+        private static void ClearPlayerInventory(PlayerController player)
+        {
+            if (player == null)
+            {
+                return;
+            }
+
+            PlayerInventory inventory = player.GetComponent<PlayerInventory>();
+            if (inventory != null)
+            {
+                inventory.Clear();
+            }
+        }
+
+        private static void RestorePlayerStartPose(
+            PlayerController player,
+            Vector3 position,
+            Quaternion rotation)
+        {
+            if (player == null)
+            {
+                return;
+            }
+
+            CharacterController controller =
+                player.GetComponent<CharacterController>();
+            if (controller != null)
+            {
+                controller.enabled = false;
+            }
+
+            player.transform.SetPositionAndRotation(position, rotation);
+            if (controller != null)
+            {
+                controller.enabled = true;
             }
         }
 

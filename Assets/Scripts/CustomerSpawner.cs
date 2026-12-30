@@ -24,6 +24,10 @@ namespace ScoopZ
         [SerializeField] private MinimapFieldMap fieldMap;
         [SerializeField] private float customerAreaScale = 1f;
         [SerializeField] private float customerSeparation = 4f;
+        [SerializeField] private Texture2D customerFeedbackSheet;
+        [SerializeField] private float customerFeedbackSize = 0.9f;
+        [SerializeField] private Vector3 customerFeedbackOffset =
+            new Vector3(0f, 2.6f, 0f);
 
         private readonly List<CustomerController> activeCustomers =
             new List<CustomerController>();
@@ -76,6 +80,35 @@ namespace ScoopZ
         {
             fieldMap = map;
             customerAreaScale = Mathf.Clamp(areaScale, 0.1f, 1f);
+        }
+
+        public void ConfigureFeedback(
+            Texture2D sheet,
+            float size,
+            Vector3 offset)
+        {
+            customerFeedbackSheet = sheet;
+            customerFeedbackSize = Mathf.Max(0.05f, size);
+            customerFeedbackOffset = offset;
+        }
+
+        private void ApplyLiveCustomerLimits()
+        {
+            if (GameController.Instance == null)
+            {
+                return;
+            }
+
+            int maxCustomers = GameController.Instance.CurrentMaxCustomers;
+            float interval = GameController.Instance.CurrentCustomerSpawnInterval;
+            bool intervalShortened = interval < spawnInterval;
+            maximumActiveCustomers = maxCustomers;
+            spawnInterval = interval;
+            if (intervalShortened &&
+                nextSpawnTime > Time.time + spawnInterval)
+            {
+                nextSpawnTime = Time.time + spawnInterval;
+            }
         }
 
         public void ApplyRules(
@@ -151,6 +184,7 @@ namespace ScoopZ
             }
 
             activeCustomers.RemoveAll(customer => customer == null);
+            ApplyLiveCustomerLimits();
 
             if (activeCustomers.Count >= maximumActiveCustomers ||
                 Time.time < nextSpawnTime)
@@ -186,6 +220,10 @@ namespace ScoopZ
             AssignCharacterFromList(customer, nextCustomerId);
             customer.ConfigureField(fieldMap, customerAreaScale, this);
             customer.ConfigureGround(arenaGround);
+            customer.ConfigureFeedback(
+                customerFeedbackSheet,
+                customerFeedbackSize,
+                customerFeedbackOffset);
             customer.Initialize(
                 nextCustomerId++,
                 Random.Range(

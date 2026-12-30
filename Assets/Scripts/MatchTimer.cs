@@ -9,23 +9,25 @@ namespace ScoopZ
         public enum SessionType
         {
             MainMatch,
-            Overtime1,
-            Overtime2,
+            Overtime,
             MatchFinished
         }
 
         [SerializeField] private float mainMatchDuration = 120f;
-        [SerializeField] private float overtime1Duration = 60f;
-        [SerializeField] private float overtime2Duration = 60f;
+        [SerializeField] private float overtimeDuration = 60f;
+        [SerializeField] private float overtimeFillDuration = 1f;
 
         private SessionType currentSession = SessionType.MainMatch;
         private float remainingSeconds;
         private bool running;
         private bool paused;
+        private bool fillingOvertime;
+        private float overtimeFillElapsed;
 
         public SessionType CurrentSession => currentSession;
         public float RemainingSeconds => remainingSeconds;
         public bool IsRunning => running && !paused;
+        public bool IsFillingOvertime => fillingOvertime;
         public string FormattedTime => FormatTime(remainingSeconds);
 
         public event Action<SessionType, float> SessionStarted;
@@ -34,33 +36,30 @@ namespace ScoopZ
 
         public void Configure(
             float mainDuration,
-            float firstOvertimeDuration,
-            float secondOvertimeDuration)
+            float overtimeSeconds)
         {
             mainMatchDuration = mainDuration;
-            overtime1Duration = firstOvertimeDuration;
-            overtime2Duration = secondOvertimeDuration;
+            overtimeDuration = overtimeSeconds;
         }
 
         public void StartMainMatch()
         {
+            fillingOvertime = false;
             StartSession(
                 SessionType.MainMatch,
                 mainMatchDuration);
         }
 
-        public void StartOvertime1()
+        public void StartOvertime()
         {
-            StartSession(
-                SessionType.Overtime1,
-                overtime1Duration);
-        }
-
-        public void StartOvertime2()
-        {
-            StartSession(
-                SessionType.Overtime2,
-                overtime2Duration);
+            currentSession = SessionType.Overtime;
+            remainingSeconds = 0f;
+            running = true;
+            paused = false;
+            fillingOvertime = true;
+            overtimeFillElapsed = 0f;
+            SessionStarted?.Invoke(currentSession, overtimeDuration);
+            TimeChanged?.Invoke(remainingSeconds);
         }
 
         public void Pause()
@@ -77,6 +76,7 @@ namespace ScoopZ
         {
             running = false;
             paused = false;
+            fillingOvertime = false;
             remainingSeconds = 0f;
             currentSession = SessionType.MatchFinished;
             TimeChanged?.Invoke(0f);
@@ -91,6 +91,26 @@ namespace ScoopZ
         {
             if (!running || paused)
             {
+                return;
+            }
+
+            if (fillingOvertime)
+            {
+                float duration = Mathf.Max(0.05f, overtimeFillDuration);
+                overtimeFillElapsed += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(overtimeFillElapsed / duration);
+                remainingSeconds = Mathf.Lerp(
+                    0f,
+                    Mathf.Max(0f, overtimeDuration),
+                    t);
+                TimeChanged?.Invoke(remainingSeconds);
+                if (t >= 1f)
+                {
+                    fillingOvertime = false;
+                    remainingSeconds = Mathf.Max(0f, overtimeDuration);
+                    TimeChanged?.Invoke(remainingSeconds);
+                }
+
                 return;
             }
 

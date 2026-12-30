@@ -21,6 +21,9 @@ namespace ScoopZ
         [SerializeField] private AudioClip shootClip;
         [SerializeField] private AudioClip mixClip;
         [SerializeField] private AudioClip powerChargeClip;
+        [SerializeField] private AudioClip chargingClip;
+        [SerializeField] private AudioClip chargeEndedClip;
+        [SerializeField] private AudioClip startCountdownClip;
         [SerializeField] private AudioClip toppingHitClip;
         [SerializeField] private AudioClip swatchHitClip;
         [SerializeField] private AudioClip fullIceCreamHitClip;
@@ -29,12 +32,15 @@ namespace ScoopZ
         [SerializeField] [Range(0f, 1f)] private float musicVolume = 0.7f;
         [SerializeField] [Range(0f, 1f)] private float voiceVolume = 1f;
         [SerializeField] [Range(0f, 1f)] private float sfxVolume = 1f;
+        [SerializeField] private float warmupMusicSpeedBonus = 0.15f;
 
         private AudioSource musicSource;
         private AudioSource voiceSource;
         private AudioSource sfxSource;
         private AudioSource playerOneChargeSource;
         private AudioSource playerTwoChargeSource;
+        private AudioSource playerOneChargeEndedSource;
+        private AudioSource playerTwoChargeEndedSource;
 
         public AudioMixer Mixer => mixer;
         public AudioClip MatchBackground => matchBackground;
@@ -73,6 +79,11 @@ namespace ScoopZ
         private void Start()
         {
             PlayMenuBackground();
+        }
+
+        private void Update()
+        {
+            ApplyMusicSpeed();
         }
 
         private void OnDestroy()
@@ -120,10 +131,28 @@ namespace ScoopZ
 
             musicSource.loop = true;
             musicSource.volume = musicVolume;
+            ApplyMusicSpeed();
             if (!musicSource.isPlaying)
             {
                 musicSource.Play();
             }
+        }
+
+        private void ApplyMusicSpeed()
+        {
+            if (musicSource == null)
+            {
+                return;
+            }
+
+            bool speedUpMatchMusic =
+                matchBackground != null &&
+                musicSource.clip == matchBackground &&
+                GameController.Instance != null &&
+                GameController.Instance.IsWarmupActive;
+            musicSource.pitch = speedUpMatchMusic
+                ? 1f + Mathf.Max(0f, warmupMusicSpeedBonus)
+                : 1f;
         }
 
         public void PlayCustomerIntro()
@@ -164,20 +193,28 @@ namespace ScoopZ
             PlayClip(sfxSource, mixClip, sfxVolume);
         }
 
+        public void PlayStartCountdown()
+        {
+            EnsureSources();
+            PlayClip(sfxSource, startCountdownClip, sfxVolume);
+        }
+
         public void StartPowerCharge(int playerId)
         {
+            StopChargeEnded(playerId);
             AudioSource source = GetChargeSource(playerId);
-            if (source == null || powerChargeClip == null)
+            AudioClip clip = chargingClip != null ? chargingClip : powerChargeClip;
+            if (source == null || clip == null)
             {
                 return;
             }
 
-            if (source.isPlaying && source.clip == powerChargeClip)
+            if (source.isPlaying && source.clip == clip)
             {
                 return;
             }
 
-            source.clip = powerChargeClip;
+            source.clip = clip;
             source.loop = true;
             source.volume = sfxVolume;
             source.Play();
@@ -186,6 +223,38 @@ namespace ScoopZ
         public void StopPowerCharge(int playerId)
         {
             AudioSource source = GetChargeSource(playerId);
+            if (source == null || !source.isPlaying)
+            {
+                return;
+            }
+
+            source.Stop();
+        }
+
+        public void PlayChargeEnded(int playerId)
+        {
+            AudioSource chargeSource = GetChargeSource(playerId);
+            if (chargeSource != null && chargeSource.isPlaying)
+            {
+                return;
+            }
+
+            AudioSource source = GetChargeEndedSource(playerId);
+            if (source == null || chargeEndedClip == null)
+            {
+                return;
+            }
+
+            source.Stop();
+            source.clip = chargeEndedClip;
+            source.loop = false;
+            source.volume = sfxVolume;
+            source.Play();
+        }
+
+        public void StopChargeEnded(int playerId)
+        {
+            AudioSource source = GetChargeEndedSource(playerId);
             if (source == null || !source.isPlaying)
             {
                 return;
@@ -229,6 +298,8 @@ namespace ScoopZ
             sfxSource = EnsureSource("SFX Source");
             playerOneChargeSource = EnsureSource("Player 1 Charge Source");
             playerTwoChargeSource = EnsureSource("Player 2 Charge Source");
+            playerOneChargeEndedSource = EnsureSource("Player 1 Charge Ended Source");
+            playerTwoChargeEndedSource = EnsureSource("Player 2 Charge Ended Source");
         }
 
         private AudioSource GetChargeSource(int playerId)
@@ -237,6 +308,14 @@ namespace ScoopZ
             return playerId == 2
                 ? playerTwoChargeSource
                 : playerOneChargeSource;
+        }
+
+        private AudioSource GetChargeEndedSource(int playerId)
+        {
+            EnsureSources();
+            return playerId == 2
+                ? playerTwoChargeEndedSource
+                : playerOneChargeEndedSource;
         }
 
         private AudioSource EnsureSource(string sourceName)
@@ -280,11 +359,13 @@ namespace ScoopZ
                 sfxSource.volume = sfxVolume;
             }
 
-            ApplyChargeSource(playerOneChargeSource);
-            ApplyChargeSource(playerTwoChargeSource);
+            ApplyChargeSource(playerOneChargeSource, true);
+            ApplyChargeSource(playerTwoChargeSource, true);
+            ApplyChargeSource(playerOneChargeEndedSource, false);
+            ApplyChargeSource(playerTwoChargeEndedSource, false);
         }
 
-        private void ApplyChargeSource(AudioSource source)
+        private void ApplyChargeSource(AudioSource source, bool loop)
         {
             if (source == null)
             {
@@ -292,7 +373,7 @@ namespace ScoopZ
             }
 
             source.outputAudioMixerGroup = sfxGroup;
-            source.loop = true;
+            source.loop = loop;
             source.volume = sfxVolume;
         }
 

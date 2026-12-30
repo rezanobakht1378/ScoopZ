@@ -7,6 +7,7 @@ namespace ScoopZ
     public sealed class IngredientPickup : MonoBehaviour
     {
         private System.Action<IngredientPickup> releaseAction;
+        private float spoilRemaining;
 
         public IngredientDefinition Definition
         {
@@ -22,6 +23,31 @@ namespace ScoopZ
             System.Action<IngredientPickup> release)
         {
             releaseAction = release;
+        }
+
+        private void OnEnable()
+        {
+            spoilRemaining = GameController.Instance == null
+                ? 20f
+                : GameController.Instance.IngredientSpoilSeconds;
+        }
+
+        private void Update()
+        {
+            if (GameController.Instance == null ||
+                !GameController.Instance.IsMatchActive)
+            {
+                return;
+            }
+
+            spoilRemaining -= Time.deltaTime *
+                GameController.Instance.SpoilSpeedMultiplier;
+            if (spoilRemaining > 0f)
+            {
+                return;
+            }
+
+            Spoil();
         }
 
         public bool TryCollect(PlayerInventory inventory)
@@ -50,6 +76,17 @@ namespace ScoopZ
             }
 
             return true;
+        }
+
+        private void Spoil()
+        {
+            if (releaseAction != null)
+            {
+                releaseAction(this);
+                return;
+            }
+
+            Destroy(gameObject);
         }
     }
 }

@@ -110,11 +110,11 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: Effects1_0
+      name: 3
       rect:
         serializedVersion: 2
-        x: 53
-        y: 424
+        x: 52
+        y: 425
         width: 234
         height: 296
       alignment: 0
@@ -132,7 +132,7 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Effects1_1
+      name: 2
       rect:
         serializedVersion: 2
         x: 385
@@ -154,7 +154,7 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Effects1_2
+      name: 1
       rect:
         serializedVersion: 2
         x: 723
@@ -176,7 +176,7 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: Effects1_3
+      name: Go
       rect:
         serializedVersion: 2
         x: 1020
@@ -233,11 +233,11 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
-      Effects1_0: -1706750877
-      Effects1_1: -647721914
-      Effects1_2: -1789352937
-      Effects1_3: -1077866743
+      1: -1789352937
+      2: -647721914
+      3: -1706750877
       Effects1_4: 1982896420
+      Go: -1077866743
       Hit Effect: 780918299
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0

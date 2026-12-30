@@ -138,7 +138,7 @@ namespace ScoopZ.Editor
                 matchTimer =
                     timerObject.AddComponent<MatchTimer>();
             }
-            matchTimer.Configure(180f, 60f, 60f);
+            matchTimer.Configure(180f, 60f);
 
             TimerDisplay timerDisplay =
                 timerObject.GetComponent<TimerDisplay>();

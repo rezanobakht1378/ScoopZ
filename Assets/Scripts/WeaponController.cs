@@ -40,6 +40,8 @@ namespace ScoopZ
         private IceCreamRecipe pendingRecipe;
         private float gunCharge;
         private float mixTimer;
+        private bool lowChargeWarningArmed = true;
+        private const float ChargeEndedThreshold01 = 0.1f;
 
         public State CurrentState => state;
         public IceCreamRecipe ReadyRecipe => readyRecipe;
@@ -60,6 +62,10 @@ namespace ScoopZ
         public bool IsMixing => state == State.Mixing;
         public bool IsReady =>
             state == State.ReadyToShoot && readyRecipe != null;
+        public bool IsCharging =>
+            gunCharge < gunMaxCharge &&
+            gunChargeRate > 0f &&
+            IsNearChargeBase();
 
         public IceCreamRecipe TakeReadyRecipe()
         {
@@ -152,6 +158,23 @@ namespace ScoopZ
             chargeBase = playerBase;
         }
 
+        public void ResetForNewMatch()
+        {
+            readyRecipe = null;
+            pendingRecipe = null;
+            mixTimer = 0f;
+            gunCharge = gunMaxCharge;
+            lowChargeWarningArmed = true;
+            StopChargeAudio();
+            StopChargeEndedAudio();
+            if (inventory != null)
+            {
+                inventory.Clear();
+            }
+
+            UpdateState();
+        }
+
         private void Awake()
         {
             if (inputHandler == null)
@@ -181,6 +204,7 @@ namespace ScoopZ
         private void OnDestroy()
         {
             StopChargeAudio();
+            StopChargeEndedAudio();
             if (inventory != null)
             {
                 inventory.InventoryChanged -= UpdateState;
@@ -192,22 +216,24 @@ namespace ScoopZ
             if (GameController.Instance == null ||
                 !GameController.Instance.IsMatchActive)
             {
+                StopChargeAudio();
+                StopChargeEndedAudio();
                 return;
             }
 
             RechargeGun();
             TickMix();
 
-            if (inputHandler == null)
+            if (inputHandler != null)
             {
-                return;
+                inputHandler.ReadInput();
+                if (inputHandler.ShootPressed)
+                {
+                    TryShoot();
+                }
             }
 
-            inputHandler.ReadInput();
-            if (inputHandler.ShootPressed)
-            {
-                TryShoot();
-            }
+            UpdateChargeAudio();
         }
 
         private void RechargeGun()
@@ -219,22 +245,50 @@ namespace ScoopZ
             if (!canCharge)
             {
                 gunCharge = Mathf.Min(gunCharge, gunMaxCharge);
-                StopChargeAudio();
                 return;
+            }
+
+            float chargeRate = gunChargeRate;
+            if (GameController.Instance != null)
+            {
+                chargeRate *= GameController.Instance.WarmupChargeMultiplier;
             }
 
             gunCharge = Mathf.Min(
                 gunMaxCharge,
-                gunCharge + gunChargeRate * Time.deltaTime);
-            if (gunCharge >= gunMaxCharge)
+                gunCharge + chargeRate * Time.deltaTime);
+        }
+
+        private void UpdateChargeAudio()
+        {
+            if (IsCharging)
             {
-                StopChargeAudio();
+                lowChargeWarningArmed = true;
+                StopChargeEndedAudio();
+                if (AudioController.Instance != null)
+                {
+                    AudioController.Instance.StartPowerCharge(playerId);
+                }
+
                 return;
             }
 
+            StopChargeAudio();
+            if (GunCharge01 >= ChargeEndedThreshold01)
+            {
+                lowChargeWarningArmed = true;
+                return;
+            }
+
+            if (!lowChargeWarningArmed)
+            {
+                return;
+            }
+
+            lowChargeWarningArmed = false;
             if (AudioController.Instance != null)
             {
-                AudioController.Instance.StartPowerCharge(playerId);
+                AudioController.Instance.PlayChargeEnded(playerId);
             }
         }
 
@@ -243,6 +297,14 @@ namespace ScoopZ
             if (AudioController.Instance != null)
             {
                 AudioController.Instance.StopPowerCharge(playerId);
+            }
+        }
+
+        private void StopChargeEndedAudio()
+        {
+            if (AudioController.Instance != null)
+            {
+                AudioController.Instance.StopChargeEnded(playerId);
             }
         }
 

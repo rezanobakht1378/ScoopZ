@@ -26,6 +26,8 @@ namespace ScoopZ
         public bool CanCollect { get; private set; }
         public IngredientPickup CurrentCollectable { get; private set; }
         public FullIceCreamPickup CurrentIceCream { get; private set; }
+        public event System.Action<IngredientDefinition> IngredientCollected;
+        public event System.Action<IceCreamRecipe> IceCreamCollected;
         public string PickupKeyName =>
             inputHandler == null
                 ? "E"
@@ -135,7 +137,12 @@ namespace ScoopZ
             {
                 WeaponController weapon =
                     GetComponent<WeaponController>();
-                CurrentIceCream.TryCollect(weapon);
+                IceCreamRecipe recipe = CurrentIceCream.Recipe;
+                if (CurrentIceCream.TryCollect(weapon))
+                {
+                    IceCreamCollected?.Invoke(recipe);
+                }
+
                 return;
             }
 
@@ -144,7 +151,12 @@ namespace ScoopZ
                 return;
             }
 
-            CurrentCollectable.TryCollect(inventory);
+            IngredientDefinition collected =
+                CurrentCollectable.Definition;
+            if (CurrentCollectable.TryCollect(inventory))
+            {
+                IngredientCollected?.Invoke(collected);
+            }
         }
 
         private void LateUpdate()

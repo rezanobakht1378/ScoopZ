@@ -75,6 +75,7 @@ namespace ScoopZ
             {
                 customer.CompleteOrder();
                 ScoreManager.AddScore(playerId, 1);
+                MatchStats.RecordCorrectDelivery(playerId);
                 if (AudioController.Instance != null)
                 {
                     AudioController.Instance.PlayGoodFeedback();
@@ -86,6 +87,7 @@ namespace ScoopZ
                 // Disgusted ice cream will reuse the same reject path later.
                 customer.RejectDelivery(playerId, false);
                 ScoreManager.AddScore(playerId, -1);
+                MatchStats.RecordWrongDelivery(playerId);
                 if (AudioController.Instance != null)
                 {
                     AudioController.Instance.PlayBadFeedback();

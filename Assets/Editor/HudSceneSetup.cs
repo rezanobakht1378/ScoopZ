@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using ScoopZ;
+using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -137,7 +138,7 @@ namespace ScoopZ.Editor
                 timerFrame,
                 "Assets/ART/Textures/Timer v2.jpeg");
 
-            Text timerText = EnsureText(
+            TMP_Text timerText = EnsureText(
                 timerFrame.transform,
                 "Match Timer Text",
                 "03:00",
@@ -199,7 +200,7 @@ namespace ScoopZ.Editor
                 playerId,
                 panelPath,
                 dashPath,
-                out Text scoreText,
+                out TMP_Text scoreText,
                 out RawImage[] dashImages,
                 out RawImage baseSwatch,
                 out RawImage toppingSwatch);
@@ -236,7 +237,7 @@ namespace ScoopZ.Editor
             int playerId,
             string panelPath,
             string dashPath,
-            out Text scoreText,
+            out TMP_Text scoreText,
             out RawImage[] dashImages,
             out RawImage baseSwatch,
             out RawImage toppingSwatch)
@@ -516,7 +517,7 @@ namespace ScoopZ.Editor
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static Text EnsureText(
+        private static TMP_Text EnsureText(
             Transform parent,
             string name,
             string value,
@@ -534,20 +535,33 @@ namespace ScoopZ.Editor
                 anchorMax,
                 anchoredPosition,
                 sizeDelta);
-            Text text = rect.GetComponent<Text>();
+            Text legacyText = rect.GetComponent<Text>();
+            if (legacyText != null)
+            {
+                Object.DestroyImmediate(legacyText);
+            }
+
+            TextMeshProUGUI text = rect.GetComponent<TextMeshProUGUI>();
             if (text == null)
             {
-                text = rect.gameObject.AddComponent<Text>();
-                text.font =
-                    Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-                text.fontSize = fontSize;
-                text.alignment = alignment;
-                text.color = Color.white;
-                text.fontStyle = FontStyle.Bold;
-                text.raycastTarget = false;
+                text = rect.gameObject.AddComponent<TextMeshProUGUI>();
                 text.text = value;
             }
 
+            TMP_FontAsset font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
+                "Assets/ART/LilitaOne-Regular SDF.asset");
+            if (font != null)
+            {
+                text.font = font;
+            }
+
+            text.fontSize = fontSize;
+            text.alignment = alignment == TextAnchor.MiddleCenter
+                ? TextAlignmentOptions.Center
+                : TextAlignmentOptions.Center;
+            text.color = Color.white;
+            text.fontStyle = FontStyles.Bold;
+            text.raycastTarget = false;
             return text;
         }
 

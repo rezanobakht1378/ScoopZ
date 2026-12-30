@@ -7,7 +7,11 @@ namespace ScoopZ
     public sealed class PlayerController : MonoBehaviour
     {
         [SerializeField] private PlayerInputHandler inputHandler;
+        [SerializeField] private Animator visualAnimator;
+        [SerializeField] private RuntimeAnimatorController walkController;
         [SerializeField] private float movementSpeed = 5f;
+        [SerializeField] private float animationDampTime = 0.08f;
+        [SerializeField] private float moveAnimationThreshold = 0.05f;
         [SerializeField] private float gravityMultiplier = 2f;
         [SerializeField] private float dashSpeedMultiplier = 6f;
         [SerializeField] private float dashDuration = 0.18f;
@@ -17,6 +21,9 @@ namespace ScoopZ
         [SerializeField] private MinimapFieldMap fieldMap;
         [SerializeField] private Vector2 arenaMin = new Vector2(-18f, -18f);
         [SerializeField] private Vector2 arenaMax = new Vector2(18f, 18f);
+
+        private static readonly int HorId = Animator.StringToHash("Hor");
+        private static readonly int VertId = Animator.StringToHash("Vert");
 
         private CharacterController characterController;
         private float verticalVelocity;
@@ -55,6 +62,15 @@ namespace ScoopZ
             gravityMultiplier = gravity;
         }
 
+        public void ConfigureVisual(
+            Animator animator,
+            RuntimeAnimatorController controller)
+        {
+            visualAnimator = animator;
+            walkController = controller;
+            PrepareVisualAnimator();
+        }
+
         public void ConfigurePlayerId(int id)
         {
             playerId = id;
@@ -73,6 +89,18 @@ namespace ScoopZ
         public void ApplyMoveSpeed(float speed)
         {
             movementSpeed = speed;
+        }
+
+        public void ResetForNewMatch()
+        {
+            dashTimer = 0f;
+            dashRechargeTimer = 0f;
+            dashCharges = Mathf.Max(1, maxDashCharges);
+            stunTimer = 0f;
+            hitDebuffTimer = 0f;
+            dirtySwatch = null;
+            splashWaitingForPanAttack = false;
+            verticalVelocity = 0f;
         }
 
         public void ApplyStun(float duration)
@@ -131,6 +159,7 @@ namespace ScoopZ
             if (GameController.Instance == null ||
                 !GameController.Instance.IsMatchActive)
             {
+                UpdateVisualAnimation(Vector2.zero);
                 return;
             }
 
@@ -175,8 +204,13 @@ namespace ScoopZ
                 }
             }
 
+            float warmupMultiplier =
+                GameController.Instance == null
+                    ? 1f
+                    : GameController.Instance.WarmupPlayerSpeedMultiplier;
             float currentMovementSpeed =
                 movementSpeed *
+                warmupMultiplier *
                 (IsDashing ? dashSpeedMultiplier : 1f) *
                 (IsHitDebuffed ? 0.35f : 1f) *
                 (stunTimer > 0f ? 0f : 1f);
@@ -193,6 +227,80 @@ namespace ScoopZ
             Vector3 velocity = horizontalVelocity + Vector3.up * verticalVelocity;
             characterController.Move(velocity * Time.deltaTime);
             KeepInsideArena();
+            UpdateVisualAnimation(
+                stunTimer > 0f ? Vector2.zero : inputHandler.Movement);
+        }
+
+        private void PrepareVisualAnimator()
+        {
+            if (visualAnimator == null)
+            {
+                return;
+            }
+
+            visualAnimator.applyRootMotion = false;
+            visualAnimator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            visualAnimator.updateMode = AnimatorUpdateMode.Normal;
+            if (walkController != null)
+            {
+                visualAnimator.runtimeAnimatorController = walkController;
+            }
+
+            visualAnimator.enabled =
+                visualAnimator.runtimeAnimatorController != null;
+            visualAnimator.speed = 1f;
+            if (visualAnimator.enabled)
+            {
+                visualAnimator.Rebind();
+                visualAnimator.Update(0f);
+            }
+        }
+
+        private void UpdateVisualAnimation(Vector2 movement)
+        {
+            if (visualAnimator == null)
+            {
+                Transform visual = transform.Find("Player Visual");
+                if (visual != null)
+                {
+                    visualAnimator = visual.GetComponent<Animator>();
+                    PrepareVisualAnimator();
+                }
+            }
+
+            if (visualAnimator == null)
+            {
+                return;
+            }
+
+            if (!visualAnimator.enabled ||
+                visualAnimator.runtimeAnimatorController == null)
+            {
+                PrepareVisualAnimator();
+            }
+
+            if (!visualAnimator.enabled)
+            {
+                return;
+            }
+
+            if (movement.sqrMagnitude <=
+                moveAnimationThreshold * moveAnimationThreshold)
+            {
+                movement = Vector2.zero;
+            }
+
+            visualAnimator.speed = 1f;
+            visualAnimator.SetFloat(
+                HorId,
+                movement.x,
+                animationDampTime,
+                Time.deltaTime);
+            visualAnimator.SetFloat(
+                VertId,
+                movement.y,
+                animationDampTime,
+                Time.deltaTime);
         }
 
         private void KeepInsideArena()

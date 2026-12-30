@@ -94,6 +94,9 @@ MonoBehaviour:
   hitEffectOffset: {x: 0, y: 2.45, z: 0}
   hitEffectSize: 0.7
   hitEffectDuration: 0.55
+  feedbackSheet: {fileID: 2800000, guid: 7edfdcfa84fa4b7d9da41a99564143ee, type: 3}
+  feedbackOffset: {x: 0, y: 2.6, z: 0}
+  feedbackSize: 0.9
   fieldMap: {fileID: 0}
   fieldAreaScale: 1
   arenaGround: {fileID: 0}

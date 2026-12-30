@@ -85,7 +85,7 @@ namespace ithappy.Creative_Characters_FREE.Controller
             m_Axis = axis;
             m_Target = target;
             m_IsRun = isRun;
-            m_IsJump = isJump;
+            m_IsJump = false;
 
             if (m_Axis.sqrMagnitude < Mathf.Epsilon)
             {
@@ -181,7 +181,7 @@ namespace ithappy.Creative_Characters_FREE.Controller
                 var targetForward = Vector3.Normalize(target - m_Transform.position);
 
                 ConvertMovement(in axis, in targetForward, out var movement);
-                CaculateGravity(isJump, deltaTime, out isAir);
+                CaculateGravity(false, deltaTime, out isAir);
                 Displace(deltaTime, in movement, isRun);
                 Turn(in targetForward, isMoving);
                 UpdateRotation(deltaTime);
@@ -327,14 +327,29 @@ namespace ithappy.Creative_Characters_FREE.Controller
             public void Animate(in Vector2 axis, float state, bool isJump, float deltaTime)
             {
 
-                m_Animator.SetFloat(m_HorizontalID, m_FlowAxis.x);
-                m_Animator.SetFloat(m_VerticalID, m_FlowAxis.y);
-
-                m_Animator.SetFloat(m_StateID, Mathf.Clamp01(m_FlowState));
-                m_Animator.SetBool(m_JumpID, isJump);
+                SetFloatIfPresent(m_HorizontalID, m_FlowAxis.x);
+                SetFloatIfPresent(m_VerticalID, m_FlowAxis.y);
+                SetFloatIfPresent(m_StateID, Mathf.Clamp01(m_FlowState));
 
                 m_FlowAxis = Vector2.ClampMagnitude(m_FlowAxis + k_InputFlow * deltaTime * (axis - m_FlowAxis).normalized, 1f);
                 m_FlowState = Mathf.Clamp01(m_FlowState + k_InputFlow * deltaTime * Mathf.Sign(state - m_FlowState));
+            }
+
+            private void SetFloatIfPresent(string parameterName, float value)
+            {
+                if (m_Animator == null || string.IsNullOrEmpty(parameterName))
+                {
+                    return;
+                }
+
+                for (int i = 0; i < m_Animator.parameterCount; i++)
+                {
+                    if (m_Animator.GetParameter(i).name == parameterName)
+                    {
+                        m_Animator.SetFloat(parameterName, value);
+                        return;
+                    }
+                }
             }
 
             public void AnimateIK(in Vector3 target, in LookWeight lookWeight)

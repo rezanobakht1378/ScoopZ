@@ -43,6 +43,10 @@ namespace ScoopZ
             new Vector3(0f, 2.45f, 0f);
         [SerializeField] private float hitEffectSize = 0.7f;
         [SerializeField] private float hitEffectDuration = 0.55f;
+        [SerializeField] private Texture2D feedbackSheet;
+        [SerializeField] private Vector3 feedbackOffset =
+            new Vector3(0f, 2.6f, 0f);
+        [SerializeField] private float feedbackSize = 0.9f;
         [SerializeField] private MinimapFieldMap fieldMap;
         [SerializeField] private float fieldAreaScale = 1f;
         [SerializeField] private ArenaGround arenaGround;
@@ -58,10 +62,12 @@ namespace ScoopZ
         private int responseTargetPlayerId;
         private float responseDeadline;
         private bool responseTimedOut;
-        private GameObject angryEffect;
-        private TextMesh angryText;
-        private Light angryLight;
-        private float angryPulse;
+        private GameObject feedbackEffect;
+        private SpriteRenderer feedbackRenderer;
+        private float feedbackPulse;
+        private static Texture2D slicedFeedbackSheet;
+        private static Sprite[] goodFeedbackSprites;
+        private static Sprite[] badFeedbackSprites;
         private GameObject characterVisual;
         private GameObject configuredCharacterPrefab;
         private CharacterClipPlayer clipPlayer;
@@ -69,6 +75,7 @@ namespace ScoopZ
         private float actionEndTime;
         private float orbitAngle;
         private int rejectShooterPlayerId;
+        private int feedbackViewerPlayerId;
         private string currentActionState;
         private SpriteRenderer hitEffectRenderer;
         private float hitEffectEndTime;
@@ -184,6 +191,20 @@ namespace ScoopZ
             SnapToGround();
         }
 
+        public void ConfigureFeedback(
+            Texture2D sheet,
+            float size,
+            Vector3 offset)
+        {
+            if (sheet != null)
+            {
+                feedbackSheet = sheet;
+            }
+
+            feedbackSize = Mathf.Max(0.05f, size);
+            feedbackOffset = offset;
+        }
+
         public void PrepareForPool()
         {
             isInitialized = false;
@@ -191,6 +212,7 @@ namespace ScoopZ
             responseTarget = null;
             responseTargetPlayerId = 0;
             rejectShooterPlayerId = 0;
+            feedbackViewerPlayerId = 0;
             panAttackLookTarget = null;
             actionEndTime = 0f;
             HideOrderDisplay();
@@ -198,7 +220,7 @@ namespace ScoopZ
             {
                 hitEffectRenderer.gameObject.SetActive(false);
             }
-            HideAngryEffect();
+            HideFeedback();
             RemovePlaceholderMesh();
             PlayWalkAnimation();
             state = State.Spawning;
@@ -339,8 +361,9 @@ namespace ScoopZ
             responseTarget = null;
             responseTargetPlayerId = 0;
             rejectShooterPlayerId = 0;
+            feedbackViewerPlayerId = 0;
             actionEndTime = 0f;
-            HideAngryEffect();
+            HideFeedback();
             HideOrderDisplay();
             ChooseDestination();
         }
@@ -358,7 +381,7 @@ namespace ScoopZ
             state = currentOrder.IsValid
                 ? State.OrderAssigned
                 : State.EnteringArena;
-            HideAngryEffect();
+            HideFeedback();
             ChooseDestination();
         }
 
@@ -403,7 +426,7 @@ namespace ScoopZ
             }
 
             state = State.Celebrating;
-            HideAngryEffect();
+            ShowFeedback(true);
             HideOrderDisplay();
             BeginCelebration();
         }
@@ -416,7 +439,7 @@ namespace ScoopZ
             }
 
             state = State.OrderFailed;
-            ShowAngryEffect();
+            ShowFeedback(false);
         }
 
         public void RejectDelivery(int shooterPlayerId, bool disgusted)
@@ -427,8 +450,9 @@ namespace ScoopZ
             }
 
             rejectShooterPlayerId = shooterPlayerId;
+            feedbackViewerPlayerId = shooterPlayerId;
             state = State.PanAttacking;
-            HideAngryEffect();
+            ShowFeedback(false);
             ShowCurrentOrder();
             BeginPanAttack();
         }
@@ -469,7 +493,7 @@ namespace ScoopZ
                 Time.time + responseDuration;
             responseTimedOut = false;
             state = State.RespondingToOtherPlayer;
-            ShowAngryEffect();
+            ShowFeedback(false);
             ChooseResponseDestination();
         }
 
@@ -498,6 +522,7 @@ namespace ScoopZ
 
             if (isCorrect)
             {
+                feedbackViewerPlayerId = playerId;
                 CompleteOrder();
             }
             else
@@ -525,7 +550,7 @@ namespace ScoopZ
                 return;
             }
 
-            UpdateAngryEffect();
+            UpdateFeedback();
             UpdateHitEffect();
             KeepVisualPlanted();
             SnapToGround();
@@ -534,6 +559,7 @@ namespace ScoopZ
             {
                 if (ActionFinished())
                 {
+                    HideFeedback();
                     PlayWalkAnimation();
                     BeginLeaving();
                 }
@@ -546,6 +572,7 @@ namespace ScoopZ
                 FacePanAttackTarget();
                 if (ActionFinished())
                 {
+                    HideFeedback();
                     PlayWalkAnimation();
                     BeginOrbitOtherPlayer();
                 }
@@ -621,6 +648,18 @@ namespace ScoopZ
             }
         }
 
+        private float CurrentMoveSpeed
+        {
+            get
+            {
+                float multiplier =
+                    GameController.Instance == null
+                        ? 1f
+                        : GameController.Instance.WarmupCustomerSpeedMultiplier;
+                return movementSpeed * multiplier;
+            }
+        }
+
         private void MoveTowardDestination()
         {
             Vector3 direction = destination - transform.position;
@@ -638,7 +677,7 @@ namespace ScoopZ
                 targetRotation,
                 turnSpeed * Time.deltaTime);
             transform.position += direction.normalized *
-                (movementSpeed * Time.deltaTime);
+                (CurrentMoveSpeed * Time.deltaTime);
             if (state != State.LeavingArena)
             {
                 transform.position = ClampToCustomerArea(transform.position);
@@ -675,10 +714,26 @@ namespace ScoopZ
             transform.position = position;
         }
 
-        private void ShowAngryEffect()
+        private void ShowFeedback(bool good)
         {
-            EnsureAngryEffect();
-            angryEffect.SetActive(true);
+            EnsureFeedbackSprites();
+            EnsureFeedbackEffect();
+            Sprite[] sprites = good
+                ? goodFeedbackSprites
+                : badFeedbackSprites;
+            if (feedbackRenderer == null ||
+                sprites == null ||
+                sprites.Length == 0)
+            {
+                return;
+            }
+
+            Sprite sprite =
+                sprites[UnityEngine.Random.Range(0, sprites.Length)];
+            feedbackRenderer.sprite = sprite;
+            feedbackRenderer.enabled = sprite != null;
+            feedbackEffect.SetActive(sprite != null);
+            ApplyFeedbackScale(sprite);
         }
 
         private void ShowCurrentOrder()
@@ -706,63 +761,134 @@ namespace ScoopZ
             }
         }
 
-        private void HideAngryEffect()
+        private void HideFeedback()
         {
-            if (angryEffect != null)
+            if (feedbackEffect != null)
             {
-                angryEffect.SetActive(false);
+                feedbackEffect.SetActive(false);
             }
         }
 
-        private void EnsureAngryEffect()
+        private void EnsureFeedbackEffect()
         {
-            if (angryEffect != null)
+            if (feedbackEffect != null)
             {
                 return;
             }
 
-            angryEffect = new GameObject("Angry Effect");
-            angryEffect.transform.SetParent(transform, false);
-            angryEffect.transform.localPosition =
-                new Vector3(0f, 2.6f, 0f);
-
-            angryText =
-                angryEffect.AddComponent<TextMesh>();
-            angryText.text = "!!!";
-            angryText.anchor = TextAnchor.MiddleCenter;
-            angryText.alignment = TextAlignment.Center;
-            angryText.characterSize = 0.14f;
-            angryText.fontSize = 64;
-            angryText.color =
-                new Color(1f, 0.12f, 0.08f, 1f);
-
-            angryLight =
-                angryEffect.AddComponent<Light>();
-            angryLight.type = LightType.Point;
-            angryLight.color =
-                new Color(1f, 0.08f, 0.03f, 1f);
-            angryLight.range = 2.5f;
-            angryLight.intensity = 1.5f;
+            feedbackEffect = new GameObject("Customer Feedback");
+            feedbackEffect.transform.SetParent(transform, false);
+            feedbackEffect.transform.localPosition = feedbackOffset;
+            feedbackRenderer =
+                feedbackEffect.AddComponent<SpriteRenderer>();
+            feedbackRenderer.sortingOrder = 26;
+            feedbackEffect.SetActive(false);
         }
 
-        private void UpdateAngryEffect()
+        private void UpdateFeedback()
         {
-            if (angryEffect == null ||
-                !angryEffect.activeSelf)
+            if (feedbackEffect == null ||
+                !feedbackEffect.activeSelf ||
+                feedbackRenderer == null)
             {
                 return;
             }
 
-            angryPulse += Time.deltaTime * 6f;
+            feedbackPulse += Time.deltaTime * 6f;
+            ApplyFeedbackScale(feedbackRenderer.sprite);
+            feedbackEffect.transform.localPosition = feedbackOffset;
+
+            Camera facingCamera = GetFeedbackCamera();
+            if (facingCamera != null)
+            {
+                feedbackEffect.transform.rotation =
+                    facingCamera.transform.rotation;
+            }
+        }
+
+        private Camera GetFeedbackCamera()
+        {
+            if (GameController.Instance != null &&
+                feedbackViewerPlayerId > 0)
+            {
+                Camera playerCamera = feedbackViewerPlayerId == 2
+                    ? GameController.Instance.PlayerTwoCamera
+                    : GameController.Instance.PlayerOneCamera;
+                if (playerCamera != null)
+                {
+                    return playerCamera;
+                }
+            }
+
+            return Camera.main;
+        }
+
+        private void ApplyFeedbackScale(Sprite sprite)
+        {
+            if (feedbackEffect == null)
+            {
+                return;
+            }
+
             float pulse =
-                1f + Mathf.Sin(angryPulse) * 0.18f;
-            angryEffect.transform.localScale =
-                Vector3.one * pulse;
-            angryEffect.transform.rotation =
-                Quaternion.LookRotation(
-                    Camera.main != null
-                        ? Camera.main.transform.forward
-                        : Vector3.forward);
+                1f + Mathf.Sin(feedbackPulse) * 0.12f;
+            float size = Mathf.Max(0.05f, feedbackSize) * pulse;
+            if (sprite == null)
+            {
+                feedbackEffect.transform.localScale = Vector3.one * size;
+                return;
+            }
+
+            Vector2 spriteSize = sprite.bounds.size;
+            float largest = Mathf.Max(spriteSize.x, spriteSize.y);
+            float scale = largest <= 0.0001f
+                ? size
+                : size / largest;
+            feedbackEffect.transform.localScale = Vector3.one * scale;
+        }
+
+        private void EnsureFeedbackSprites()
+        {
+            if (feedbackSheet == null)
+            {
+                return;
+            }
+
+            if (slicedFeedbackSheet == feedbackSheet &&
+                goodFeedbackSprites != null &&
+                badFeedbackSprites != null)
+            {
+                return;
+            }
+
+            slicedFeedbackSheet = feedbackSheet;
+            goodFeedbackSprites = SliceFeedbackRow(feedbackSheet, 1);
+            badFeedbackSprites = SliceFeedbackRow(feedbackSheet, 0);
+        }
+
+        private static Sprite[] SliceFeedbackRow(
+            Texture2D sheet,
+            int rowFromBottom)
+        {
+            const int columns = 4;
+            const int rows = 2;
+            float cellWidth = sheet.width / (float)columns;
+            float cellHeight = sheet.height / (float)rows;
+            Sprite[] sprites = new Sprite[columns];
+            for (int column = 0; column < columns; column++)
+            {
+                sprites[column] = Sprite.Create(
+                    sheet,
+                    new Rect(
+                        column * cellWidth,
+                        rowFromBottom * cellHeight,
+                        cellWidth,
+                        cellHeight),
+                    new Vector2(0.5f, 0.5f),
+                    100f);
+            }
+
+            return sprites;
         }
 
         private bool ReachedDestination()
@@ -816,7 +942,7 @@ namespace ScoopZ
             }
 
             float radius = Mathf.Max(0.5f, orbitRadius);
-            orbitAngle += (movementSpeed / radius) * Time.deltaTime;
+            orbitAngle += (CurrentMoveSpeed / radius) * Time.deltaTime;
             Vector3 center = responseTarget.position;
             destination = ClampToCustomerArea(new Vector3(
                 center.x + Mathf.Cos(orbitAngle) * radius,
@@ -1119,6 +1245,7 @@ namespace ScoopZ
         private void BeginLeaving()
         {
             state = State.LeavingArena;
+            HideFeedback();
             HideOrderDisplay();
             destination = new Vector3(
                 transform.position.x,

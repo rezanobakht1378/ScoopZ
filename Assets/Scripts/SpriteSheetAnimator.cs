@@ -49,16 +49,59 @@ namespace ScoopZ
                 return;
             }
 
+            Texture2D previousSheet = spriteSheet;
             spriteSheet = sheet;
             elapsed = 0f;
-            ReleasePlaybackTexture();
+            ReleasePlaybackTexture(previousSheet);
             PreparePlaybackTexture();
             ApplyFrame(0);
+        }
+
+        public void StopAndDetach()
+        {
+            spriteSheet = null;
+            driveFromProgress = false;
+            if (enabled)
+            {
+                enabled = false;
+            }
+            else
+            {
+                ReleasePlaybackTexture();
+            }
+
+            if (image == null)
+            {
+                image = GetComponent<RawImage>();
+            }
+
+            if (image != null)
+            {
+                image.uvRect = new Rect(0f, 0f, 1f, 1f);
+            }
         }
 
         public void SetLoop(bool shouldLoop)
         {
             loop = shouldLoop;
+        }
+
+        public void SetFramesPerSecond(float fps)
+        {
+            framesPerSecond = Mathf.Max(0.01f, fps);
+        }
+
+        public void SetKeyBlackBackground(bool enabled)
+        {
+            if (keyBlackBackground == enabled)
+            {
+                return;
+            }
+
+            keyBlackBackground = enabled;
+            ReleasePlaybackTexture();
+            PreparePlaybackTexture();
+            ApplyFrame(0);
         }
 
         public void SetDriveFromProgress(bool enabled)
@@ -142,11 +185,6 @@ namespace ScoopZ
 
         private void PreparePlaybackTexture()
         {
-            if (spriteSheet == null && image != null)
-            {
-                spriteSheet = image.texture as Texture2D;
-            }
-
             columns = Mathf.Max(1, columns);
             rows = Mathf.Max(1, rows);
             frameCount = columns * rows;
@@ -249,19 +287,29 @@ namespace ScoopZ
 
         private void ReleasePlaybackTexture()
         {
-            if (playbackTexture == null || playbackTexture == spriteSheet)
+            ReleasePlaybackTexture(spriteSheet);
+        }
+
+        private void ReleasePlaybackTexture(Texture2D sourceSheet)
+        {
+            if (playbackTexture == null || playbackTexture == sourceSheet)
             {
                 playbackTexture = null;
                 return;
             }
 
-            if (Application.isPlaying)
+            bool runtimeCopy =
+                (playbackTexture.hideFlags & HideFlags.HideAndDontSave) != 0;
+            if (runtimeCopy)
             {
-                Destroy(playbackTexture);
-            }
-            else
-            {
-                DestroyImmediate(playbackTexture);
+                if (Application.isPlaying)
+                {
+                    Destroy(playbackTexture);
+                }
+                else
+                {
+                    DestroyImmediate(playbackTexture);
+                }
             }
 
             playbackTexture = null;
